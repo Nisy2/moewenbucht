@@ -27,7 +27,7 @@ function fresh() {
     if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
-  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 1,
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 2,
     orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
 }
 function load() {
@@ -174,10 +174,10 @@ function easeOrders() {
 }
 // Einmalig: Maschinen, die nach der neuen Einteilung noch nicht dran sind, gehen zurueck. Ihre Waren werden in Muenzen ausgezahlt
 function easeGens() {
-  if (S.m10) return; S.m10 = 1;
+  if (S.m10 === 2) return; S.m10 = 2;
   const due = ['kaffee', 'backen', ...TASKS.slice(0, S.done).map(t => t.unlock).filter(Boolean)], gone = c => !due.includes(c), old = S.gens.filter(gone);
   if (!old.length) return;
-  try { localStorage.setItem(KEY + '-alt', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
+  try { localStorage.setItem(KEY + '-alt2', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
   let co = 0; const pay = q => { co += Math.round(Math.pow(2, q.l - 1) * 1.3); return null; };
   S.b = S.b.map(q => !q ? q : q.g ? (gone(q.g) ? null : q) : gone(q.c) ? (q.x ? { x: 1, c: 'kaffee', l: q.l } : pay(q)) : q);
   S.bag = S.bag.filter(q => !gone(q.c) || pay(q)); S.wait = S.wait.filter(c => !gone(c)); S.gens = S.gens.filter(c => !gone(c)); S.co += co;
@@ -185,7 +185,12 @@ function easeGens() {
   if (S.ev && gone(S.ev.c)) S.ev.c = 'kaffee';
   if (S.shop && S.shop.o) S.shop.o.forEach(q => { if (q.it && gone(q.it[0])) q.it[0] = 'kaffee'; });
   if (S.daily && S.daily.j) S.daily.j.forEach(q => { if (!q.c || !gone(q.c)) return; const a = CHAINS[q.c], b = CHAINS.backen; q.t = q.x ? q.t.replace(a.items[q.l - 1][0], b.items[q.l - 1][0]) : q.t.replace(a.gen, b.gen); q.c = 'backen'; });
-  news.push('Neue Maschinen kommen jetzt alle 10 Level.' + (co ? ` +${co} Münzen für deine Waren.` : ''));
+  news.push('Neue Maschinen kommen jetzt ab Level 15.' + (co ? ` +${co} Münzen für deine Waren.` : ''));
+}
+// Fertige Bestellungen stehen immer vorne, sonst bleibt die Reihenfolge
+function readyFirst() {
+  const old = S.orders, ok = old.filter(ready); S.orders = [...ok, ...old.filter(o => !ok.includes(o))];
+  if (S.orders.some((o, i) => o !== old[i])) { rowX = 0; $('brow').scrollLeft = 0; }
 }
 // Die Gruppen wachsen und schrumpfen sanft: 2, 3, 4, 5, 4, 3, 2 ... mit wechselndem Hoch und Tief, nie im Sprung
 function nextSize() {
@@ -203,8 +208,7 @@ function fillOrders() {
 }
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
-  S.co -= t.cost; S.done++; S.en += S.done < 10 ? 2 : S.done < 30 ? 10 : 20; refreshCards(); // immer weniger, als der Bau gekostet hat
-  S.cards.pend++;
+  S.co -= t.cost; S.done++; S.en += S.done < 10 ? 2 : S.done < 30 ? 10 : 20; // immer weniger, als der Bau gekostet hat
   if (S.done && FREE.some(q => q[0] === S.done)) news.push(`Neu auf der Theke: ×${cap()}`);
   if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
@@ -217,7 +221,7 @@ function build() {
 }
 function changed() {
   menu = false;
-  fillOrders(); placeWaiting(); discover(); store();
+  fillOrders(); readyFirst(); placeWaiting(); discover(); store();
   if (news.length) { toast(news.join('\n')); news.length = 0; }
   if (!quiet) drawAll();
 }
@@ -494,9 +498,14 @@ const cardDot = () => !!S.cards && (S.cards.pend > 0 || [0, 1, 2, 3, 4].some(gif
 function refreshCards() {
   const key = monthKey(); if (S.cards && S.cards.key === key) return;
   if (S.cards) for (let s = 0; s < 5; s++) if (giftOpen(s)) { give(s === 4 ? CBIG : CGIFT[s]); news.push('Kartensammlung: ' + words(s === 4 ? CBIG : CGIFT[s])); }
-  S.cards = { key, have: {}, dup: 0, pend: 3, o: 0, got: [] };
+  S.cards = { key, have: {}, dup: 0, pend: 2, o: 0, got: [] };
 }
-function cardStep() { refreshCards(); if (++S.cards.o >= 3) { S.cards.o = 0; S.cards.pend++; } }
+// Hoechstens 4 neue Karten am Tag, damit ein Album ungefaehr eine bis zwei Wochen braucht
+function addCard() {
+  refreshCards(); const C = S.cards, d = today(); if (C.d !== d) { C.d = d; C.dn = 0; }
+  if (C.dn >= 4) return false; C.dn++; C.pend++; return true;
+}
+function cardStep() { refreshCards(); if (++S.cards.o >= (S.done < 30 ? 12 : S.done < 60 ? 8 : 5) && addCard()) S.cards.o = 0; }
 let cardSet = 0;
 const cardHtml = (c, cls, tag, act) => `<${act ? `button data-act="${act}"` : 'div'} class="card ${cls}"><span>${cls.includes('un') ? '<b>?</b>' : c[1]()}</span><small>${c[0]}</small>${tag ? `<em>${tag}</em>` : ''}</${act ? 'button' : 'div'}>`;
 function cardView() {
@@ -611,7 +620,7 @@ function note(k, n, c, l) {
     q.n = Math.min(q.g, q.n + n); if (q.n >= q.g) { give(q.r); news.push(`Tages-Event ${dayDone()} von 10: ${words(q.r)}`); }
   });
   while (D.got < DAYSTEPS.length && dayDone() >= DAYSTEPS[D.got][0]) {
-    const s = DAYSTEPS[D.got++]; give(s[1]); refreshCards(); S.cards.pend++; news.push(`${s[0] === 10 ? 'Tages-Event geschafft!' : 'Zwischenziel:'} ${words(s[1])}`); if (s[0] === 10) { confetti(); snd(392, 523, 659, 784, 1047); }
+    const s = DAYSTEPS[D.got++]; give(s[1]); if (s[0] >= 6) addCard(); news.push(`${s[0] === 10 ? 'Tages-Event geschafft!' : 'Zwischenziel:'} ${words(s[1])}`); if (s[0] === 10) { confetti(); snd(392, 523, 659, 784, 1047); }
   }
 }
 function dayView() {
@@ -826,7 +835,7 @@ function start() {
   go('bay');
   if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
 }
-S = load(); easeGens(); easeOrders(); fillOrders(); refreshCards(); start();
+S = load(); easeGens(); easeOrders(); fillOrders(); readyFirst(); refreshCards(); start();
 
 // Zugriff fuer automatische Tests
 window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, openCards, cardGift, cardSwap, cardSets, get ac() { return ac; }, set cardSet(v) { cardSet = v; }, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
