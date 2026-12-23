@@ -1387,9 +1387,10 @@ function easeGens() {
 }
 // Fertige Bestellungen stehen immer vorne, sonst bleibt die Reihenfolge
 function readyFirst() {
-  const old = S.orders, ok = old.filter(ready); S.orders = [...ok, ...old.filter(o => !ok.includes(o))];
-  if (S.orders.some((o, i) => o !== old[i])) { rowX = 0; $('brow').scrollLeft = 0; }
+  const old = S.orders, ok = old.filter(ready); S.orders = [...old.filter(o => !ok.includes(o)), ...ok];
+  if (ok.some(o => !was.has(o))) { jump = true; rowX = 9999; } was = new Set(ok);
 }
+let was = new Set(), jump = false;
 // Die Gruppen wachsen und schrumpfen sanft: 2, 3, 4, 5, 4, 3, 2 ... mit wechselndem Hoch und Tief, nie im Sprung
 function nextSize() {
   if (S.up > 0 && S.grp >= S.hi) { S.up = -1; S.lo = rnd(3) ? 2 : 1; } else if (S.up < 0 && S.grp <= S.lo) { S.up = 1; S.hi = 4 + rnd(2); }
@@ -1421,7 +1422,7 @@ function changed() {
   menu = false;
   fillOrders(); readyFirst(); placeWaiting(); discover(); store();
   if (news.length) { toast(news.join('\n')); news.length = 0; }
-  if (!quiet) drawAll();
+  if (!quiet) { drawAll(); if (jump && view === 'board') { jump = false; const b = $('brow'); b.scrollLeft = 9999; rowX = b.scrollLeft; hint(); } }
 }
 
 /* ---------- Anzeige ---------- */
@@ -2044,7 +2045,7 @@ window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, mov
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('privat-sw.js', { scope: 'privat-8fmbj55f.html', updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = '34aaa9c454'; let busy = false;
+  const VER = '66f5770180'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {
