@@ -162,9 +162,9 @@ function sell() {
 function serve(k) {
   const o = S.orders[k]; if (!o || !ready(o)) return false;
   o.i.forEach(([c, l]) => { const j = S.b.findIndex(q => q && !q.x && !q.g && q.c === c && q.l === l); S.b[j] = null; if (sel === j) sel = -1; });
-  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; const v = o.i.reduce((s, q) => s + Math.pow(2, q[1] - 1), 0), en = v > 4 ? 2 : v > 1 ? 1 : 0; S.en += en; snd(523, 659, 784); buzz(20);
-  news.push(`+${o.co} Münzen, +${en} Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
-  while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
+  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; snd(523, 659, 784); buzz(20);
+  news.push(`+${o.co} Münzen`); note('serve', 1); note('earn', o.co); eventPoints(o);
+  while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.gem += 3; news.push('Bonus fürs Bedienen: +3 Juwelen'); }
   S.orders.splice(k, 1); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
 }
 // Aeltere Spielstaende: doppelte und zu schwere Wuensche gehen, ausser es liegt schon fast Passendes auf der Theke
@@ -203,7 +203,8 @@ function fillOrders() {
 }
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
-  S.co -= t.cost; S.done++; S.en += 20; refreshCards(); S.cards.pend++;
+  S.co -= t.cost; S.done++; S.en += S.done < 10 ? 2 : S.done < 30 ? 10 : 20; refreshCards(); // immer weniger, als der Bau gekostet hat
+  S.cards.pend++;
   if (S.done && FREE.some(q => q[0] === S.done)) news.push(`Neu auf der Theke: ×${cap()}`);
   if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
@@ -376,7 +377,7 @@ function toast(s) { if (quiet) return; const t = $('toast'); t.style.whiteSpace 
 function box(h, txt, btns) {
   $('modal').innerHTML = `<div class="box"><h2>${h}</h2><p>${txt}</p>${btns.map((b, i) => `<button class="btn ${i ? 'alt' : ''}" data-act="${b[0]}">${b[1]}</button>`).join('')}</div>`; $('modal').hidden = false;
 }
-function noEnergy() { if (!quiet) box('Keine Energie mehr', 'Jede Minute kommt 1 Energie dazu, auch wenn das Spiel geschlossen ist. Bestellungen und Renovierungen geben ebenfalls Energie.', [['close', 'Alles klar']]); }
+function noEnergy() { if (!quiet) box('Keine Energie mehr', 'Jede Minute kommt 1 Energie dazu, auch wenn das Spiel geschlossen ist. Beim Bauen und bei den Events bekommst du auch etwas.', [['close', 'Alles klar']]); }
 let lines = null, li = 0, after = null;
 function talk(d, cb) { lines = d; li = 0; after = cb; say(); }
 function say() {
@@ -433,9 +434,9 @@ function timeLeft(end) {
 const monthKey = () => { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); };
 const MONTHS = [['Januar', 'Neujahrszauber', 'winter', 2, 'Schneebälle'], ['Februar', 'Monat der Herzen', 'backen', 6, 'Donuts'], ['März', 'Frühlingserwachen', 'garten', 2, 'Keimlinge'], ['April', 'Große Eiersuche', 'hof', 1, 'Ostereier'], ['Mai', 'Blütenfest', 'garten', 5, 'Margeriten'], ['Juni', 'Badespaß', 'pool', 4, 'Wasserbälle'], ['Juli', 'Strandmonat', 'meer', 3, 'Seesterne'], ['August', 'Eisfestival', 'eis', 3, 'Eistüten'], ['September', 'Obsternte', 'laden', 2, 'Äpfel'], ['Oktober', 'Goldener Herbst', 'laden', 4, 'Trauben'], ['November', 'Kakaozeit', 'winter', 4, 'Kakaotassen'], ['Dezember', 'Winterwunder', 'winter', 1, 'Schneeflocken']];
 // Punkte, Belohnung fuer alle, zusaetzliche VIP-Belohnung
-const MSTEPS = [[100, { en: 30 }, { en: 40 }], [300, { hammer: 2 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 60 }, { co: 200 }], [1500, { co: 150 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 100 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
+const MSTEPS = [[100, { co: 20 }, { en: 40 }], [300, { hammer: 2 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 20 }, { co: 200 }], [1500, { co: 150 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 40 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
 // Tauschladen: Preis in Sammelstuecken, n = so oft im Monat
-const SWAP = [{ r: { joker: 1 }, p: 150, n: 10 }, { r: { hammer: 2 }, p: 100, n: 10 }, { r: { en: 40 }, p: 100, n: 10 }, { r: { co: 0.25 }, p: 120, n: 10 }, { r: { gem: 10 }, p: 200, n: 5 }, { deko: true, p: 300, n: 1 }];
+const SWAP = [{ r: { joker: 1 }, p: 150, n: 10 }, { r: { hammer: 2 }, p: 100, n: 10 }, { r: { en: 20 }, p: 100, n: 10 }, { r: { co: 0.25 }, p: 120, n: 10 }, { r: { gem: 10 }, p: 200, n: 5 }, { deko: true, p: 300, n: 1 }];
 const month = () => MONTHS[monthKey() % 12];
 const tokI = () => `<i class="tok">${item(month()[2], month()[3])}</i>`;
 const tokFor = o => Math.round((5 + o.co / 5) * (weekend() ? 1.5 : 1));
@@ -469,7 +470,7 @@ function drawSide() {
 const CARDI = '<i><svg viewBox="0 0 24 24" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2.500" fill="#5cb8e0" transform="rotate(-12 8 12)"/><rect x="9" y="4" width="12" height="16" rx="2.500" fill="#fff6e2" transform="rotate(8 15 12)"/><path d="M15.600 8l1.300 2.700 2.900.3-2.200 2 .7 2.900-2.700-1.400-2.500 1.500.5-2.900-2.200-1.900 2.900-.5z" fill="#ffc23d" stroke-width="1.200"/></svg></i>';
 const SETN = { kaffee: 'Im Café', backen: 'Backstube', garten: 'Blumen', meer: 'Am Strand', eis: 'Eisdiele', kunst: 'Malstunde', pool: 'Badetag', laden: 'Markttag', hof: 'Bauernhof', winter: 'Winterzeit', pirat: 'Piraten' };
 const FOLK = [['jule', 'fiete', 'mira', 'holm', 'thea', 'gast1', 'gast2', 'nele', 'ben'], ['lina', 'hinnerk', 'frieda', 'tom', 'kuno', 'rosa', 'stella', 'jule', 'fiete']];
-const CGIFT = [{ en: 80, gem: 5 }, { hammer: 3, en: 40 }, { joker: 2, gem: 5 }, { joker: 2, gem: 15 }], CBIG = { en: 200, gem: 50, joker: 3 }, SWAPN = 5;
+const CGIFT = [{ en: 30, gem: 5 }, { hammer: 3, en: 20 }, { joker: 2, gem: 5 }, { joker: 2, gem: 15 }], CBIG = { en: 80, gem: 50, joker: 3 }, SWAPN = 5;
 // Jeden Monat andere Alben: Monatsthema, Leute, Orte und ein wechselndes Thema
 function cardSets(key) {
   const m = MONTHS[key % 12][2], ks = Object.keys(SETN).filter(k => k !== m), goods = k => ({ n: SETN[k], c: [...CHAINS[k].items.map((x, i) => [x[0], () => item(k, i + 1)]), [CHAINS[k].gen, () => gen(k)]] });
@@ -591,7 +592,7 @@ function paid(k) {
 }
 window.onPaid = id => { const k = Object.keys(PACKS).find(x => PACKS[x].id === id); if (k) paid(k); };
 /* ---------- Tages-Event: 10 Aufgaben ---------- */
-const DAYSTEPS = [[3, { en: 20 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, en: 50, gem: 10 }]];
+const DAYSTEPS = [[3, { en: 10 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, en: 30, gem: 10 }]];
 const DAYNAMES = ['Sonntagsfest', 'Montagsfrühstück', 'Dienstagsmarkt', 'Mittwochspicknick', 'Donnerstagsgrillen', 'Freitagsparty', 'Samstagsausflug'];
 function newDay() {
   const g = S.gens.slice(), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);

@@ -92,25 +92,25 @@ C.EVENTS = [
   { c: 'eis', n: 'Eiszeit', d: 'Hitzewelle! Nur Eis kann jetzt helfen.' },
   { c: 'kunst', n: 'Kunstwoche', d: 'Holm stellt neue Möwenbilder aus.' }
 ];
-C.STEPS = [[25, { en: 20 }], [70, { co: 30 }], [140, { gem: 5 }], [240, { en: 50 }], [380, { co: 90 }], [560, { gem: 12 }], [800, { en: 100, gem: 20 }]];
+C.STEPS = [[25, { co: 15 }], [70, { co: 30 }], [140, { gem: 5 }], [240, { en: 20 }], [380, { co: 90 }], [560, { gem: 12 }], [800, { en: 40, gem: 20 }]];
 C.WEEK = [{ en: 30 }, { co: 30 }, { gem: 5 }, { en: 50 }, { co: 60 }, { gem: 8 }, { en: 80, gem: 12 }];
 // Tages-Event: jeden Tag 10 davon. k = was zaehlt, n = Ziel, l = ab Stufe, c = 'A'/'B' (zwei ausgeloste Warenarten), x = genau diese Ware
 C.JOBS = [
   { k: 'free', n: 1, t: 'Hol dir das Gratis-Angebot im Juwelenladen', r: { co: 20 } },
-  { k: 'tap', n: 30, t: 'Hole 30 neue Waren', r: { en: 10 } },
+  { k: 'tap', n: 30, t: 'Hole 30 neue Waren', r: { co: 10 } },
   { k: 'tap', n: 80, t: 'Hole 80 neue Waren', r: { gem: 2 } },
-  { k: 'merge', n: 20, t: 'Kombiniere 20-mal', r: { en: 10 } },
+  { k: 'merge', n: 20, t: 'Kombiniere 20-mal', r: { co: 10 } },
   { k: 'merge', n: 50, t: 'Kombiniere 50-mal', r: { gem: 2 } },
-  { k: 'merge', n: 10, c: 'A', t: 'Kombiniere 10-mal Waren aus: #', r: { en: 10 } },
+  { k: 'merge', n: 10, c: 'A', t: 'Kombiniere 10-mal Waren aus: #', r: { en: 5 } },
   { k: 'merge', n: 10, c: 'B', t: 'Kombiniere 10-mal Waren aus: #', r: { co: 20 } },
   { k: 'make', n: 2, l: 4, x: true, c: 'A', t: 'Stelle 2-mal her: #', r: { co: 25 } },
-  { k: 'make', n: 1, l: 5, x: true, c: 'B', t: 'Stelle her: #', r: { en: 15 } },
+  { k: 'make', n: 1, l: 5, x: true, c: 'B', t: 'Stelle her: #', r: { en: 5 } },
   { k: 'make', n: 3, l: 5, t: 'Stelle 3 Waren ab Stufe 5 her', r: { gem: 2 } },
   { k: 'make', n: 1, l: 6, t: 'Stelle eine Ware ab Stufe 6 her', r: { gem: 3 } },
-  { k: 'serve', n: 3, t: 'Bediene 3 Gäste', r: { en: 10 } },
+  { k: 'serve', n: 3, t: 'Bediene 3 Gäste', r: { co: 10 } },
   { k: 'serve', n: 6, t: 'Bediene 6 Gäste', r: { co: 30 } },
-  { k: 'earn', n: 80, t: 'Verdiene # Münzen mit Bestellungen', r: { en: 15 } },
-  { k: 'tok', n: 40, t: 'Sammle 40 #', r: { en: 10 } },
+  { k: 'earn', n: 80, t: 'Verdiene # Münzen mit Bestellungen', r: { en: 5 } },
+  { k: 'tok', n: 40, t: 'Sammle 40 #', r: { co: 10 } },
   { k: 'sell', n: 3, t: 'Verkaufe 3 Waren', r: { co: 15 } },
   { k: 'crate', n: 2, t: 'Öffne 2 alte Kisten', r: { gem: 2 } }
 ];
