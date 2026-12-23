@@ -221,9 +221,9 @@ function drawBoard() {
   popped.clear();
 }
 // Jedes Event und jedes Angebot hat ein eigenes Feld mit Resttagen und ein eigenes Fenster
-const GIFT = { t: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>', k: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>' }, BOOK = '<i><svg viewBox="0 0 24 24"><path d="M12 6C9 3.500 5 3.500 2.500 4.500v14C5 17.500 9 17.500 12 20c3-2.500 7-2.500 9.500-1.500v-14C19 3.500 15 3.500 12 6z" fill="#fff6e2" stroke="#4b3350" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6v14" stroke="#4b3350" stroke-width="1.500"/><circle cx="7" cy="11" r="2.200" fill="#ff7a5c"/><circle cx="17" cy="11" r="2.200" fill="#5cc3d6"/></svg></i>';
-const SIDES = KAUF ? { tl: ['day', 'week', 'month', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop', 'album'], br: ['t', 'k', 'w', 'vip'] }
-  : { tl: ['day', 'week', 'month', 'shop'], bl: ['day', 'week', 'month'], br: ['shop', 'album'] };
+const GIFT = { t: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>', k: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>' };
+const SIDES = KAUF ? { tl: ['day', 'week', 'month', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop'], br: ['t', 'k', 'w', 'vip'] }
+  : { tl: ['day', 'week', 'month', 'shop'], bl: ['day', 'week', 'month'], br: ['shop'] };
 const weekDays = () => 7 - (new Date().getDay() + 6) % 7;
 function drawTiles(...ids) {
   if (!S.packs || !S.packs.w || !S.mon || !S.ev || !S.daily || !S.daily.j[0].g) return;
@@ -232,7 +232,7 @@ function drawTiles(...ids) {
   const F = {
     day: [I.day, n >= 10 ? 'Fertig' : n + '/10', 'Tages-Event'], week: [`<i>${gen(S.ev.c)}</i>`, d === 1 ? '1 Tag' : d + ' Tage', 'Wochen-Event'], month: [tokI(), left('p'), 'Monats-Event'],
     t: [GIFT.t, pack('t'), 'Tagesangebot'], k: [GIFT.k, pack('k'), 'Kurzangebot'], w: [`<i>${item('meer', 8)}</i>`, pack('w'), 'Wochenangebot'],
-    vip: [`<i>${item('pirat', 8)}</i>`, P.p.got && P.v.got ? 'Gekauft' : left('p'), 'VIP-Angebote', 'gold'], shop: [I.gem, left('t'), 'Juwelenladen', freebie() ? 'dot' : ''], album: [BOOK, `${Object.keys(S.album).length}/${Object.keys(CHAINS).length * 8}`, 'Sammelalbum']
+    vip: [`<i>${item('pirat', 8)}</i>`, P.p.got && P.v.got ? 'Gekauft' : left('p'), 'VIP-Angebote', 'gold'], shop: [I.gem, left('t'), 'Juwelenladen', freebie() ? 'dot' : '']
   };
   ids.forEach(id => { $(id).innerHTML = SIDES[id].map(k => `<button class="${F[k][3] || ''}" data-act="ev-${k}" aria-label="${F[k][2]}, ${F[k][1]}">${F[k][0]}<small>${F[k][1]}</small></button>`).join(''); });
 }
@@ -250,13 +250,17 @@ let menu = false;
 function drawInfo() {
   const q = S.b[sel], el = $('info'); let h = '';
   if (menu && q && q.x) h = S.hammer ? `<button class="tl" data-act="hammer">${I.hammer}Öffnen (${S.hammer})</button>` : '';
-  else if (menu && q && !q.g) {
+  else if (q && q.g) h = `<button data-act="goods" aria-label="Waren von ${CHAINS[q.g].gen} ansehen">i</button>`;
+  else if (menu && q) {
     const n = CHAINS[q.c].items[q.l - 1][0];
-    h = `${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: ${n} eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash" aria-label="${n} lagern">Lagern</button>${S.bag.length ? `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>` : ''}<button class="tl" data-act="sell" aria-label="${n} verkaufen für ${price(q)} Münzen">Verkaufen ${I.co}${price(q)}</button>`;
+    h = `<button class="goods-i" data-act="goods" aria-label="Alle Waren von ${CHAINS[q.c].gen} ansehen">i</button>${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: ${n} eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash" aria-label="${n} lagern">Lagern</button>${S.bag.length ? `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>` : ''}<button class="tl" data-act="sell" aria-label="${n} verkaufen für ${price(q)} Münzen">Verkaufen ${I.co}${price(q)}</button>`;
   }
   el.hidden = !h; if (!h) return;
-  el.innerHTML = h;
+  el.innerHTML = h; el.classList.toggle('mini', !!q.g);
   const v = $('board-view'), a = area($('grid')), o = area(v), w = el.offsetWidth, x = a.left - o.left + (sel % COLS + 0.5) * cw - w / 2, y = a.top - o.top + (sel / COLS | 0) * cell;
+  if (q.g) { // kleines i oben rechts an der Maschine
+    el.style.left = Math.min(v.clientWidth - w, x + cw / 2 - 3) + 'px'; el.style.top = y - w / 2 + 3 + 'px'; return;
+  }
   el.style.left = Math.max(6, Math.min(v.clientWidth - w - 6, x)) + 'px';
   el.style.top = (sel < COLS ? y + cell + 6 : y - el.offsetHeight - 6) + 'px';
 }
@@ -310,7 +314,7 @@ function say() {
 function sayNext() { if (!lines) return; audio(); snd(500); if (++li < lines.length) say(); else { $('dlg').hidden = true; lines = null; const f = after; after = null; if (f) f(); } }
 $('dlg').addEventListener('click', sayNext);
 
-/* ---------- Events, Aufgaben, Angebote, Lager, Album ---------- */
+/* ---------- Events, Aufgaben, Angebote, Lager, Waren ---------- */
 const news = [], NAMES = { en: 'Energie', co: 'Münzen', gem: 'Juwelen', joker: 'Joker', hammer: 'Kistenöffner' };
 function give(r) { for (const k in r) S[k] += r[k]; }
 const words = r => Object.keys(r).map(k => `+${r[k]} ${NAMES[k]}`).join(', ');
@@ -537,11 +541,16 @@ function shopView() {
   const deal = (act, pic, name, cost, off) => `<button class="deal ${off ? 'no' : ''}" data-act="${act}"><div class="pic">${pic}</div>${name}<u>${cost}</u></button>`;
   return `<div class="sec" id="sec-shop"><h2>Juwelenladen</h2><p>Hier bezahlst du mit Juwelen aus dem Spiel. Jeden Tag neu.</p><div class="deals">${S.shop.o.map((o, i) => { const g = S.shop.got.includes(i); return deal('deal-' + i, o.it ? item(...o.it) : I[Object.keys(o.r)[0]], o.it ? CHAINS[o.it[0]].items[o.it[1] - 1][0] : words(o.r), g ? 'Abgeholt' : o.p ? I.gem + o.p : 'Gratis', g || S.gem < o.p); }).join('')}${S.slots < 10 ? deal('deal-9', crate, '+1 Lagerplatz', I.gem + 15, S.gem < 15) : ''}</div></div>`;
 }
-const albumView = () => `<div class="sec"><h2>Sammelalbum</h2><p>${Object.keys(S.album).length} von ${Object.keys(CHAINS).length * 8} entdeckt. Neue Waren ab Stufe 3 bringen 1 Juwel.</p>${Object.keys(CHAINS).map(k => `<div class="album">${CHAINS[k].items.map((_, i) => `<div class="${S.album[k + (i + 1)] ? '' : 'un'}">${item(k, i + 1)}</div>`).join('')}</div>`).join('')}</div>`;
+// Alle Waren einer Maschine, noch unbekannte als Schatten. mark = gerade angetippte Stufe
+function openGoods(c, mark) {
+  const L = CHAINS[c].items, has = i => S.album[c + (i + 1)], n = L.filter((_, i) => has(i)).length;
+  box(CHAINS[c].gen, `${n} von ${L.length} entdeckt. Ziehe zwei gleiche Waren aufeinander, dann entsteht die nächste.`, [['close', 'Schließen']]);
+  $('modal').querySelector('p').insertAdjacentHTML('afterend', `<div class="goods">${L.map((x, i) => `<div class="${has(i) ? '' : 'un'}${mark === i + 1 ? ' now' : ''}"><span>${item(c, i + 1)}</span><small>${has(i) ? x[0] : '?'}</small></div>`).join('')}</div>`);
+}
 // Zeigt immer nur das eine Event, das angetippt wurde
 function drawExtra() {
   refresh();
-  const el = $('extra-view'), y = el.scrollTop, V = { day: dayView, week: weekView, month: monthView, vip: vipView, shop: shopView, album: albumView };
+  const el = $('extra-view'), y = el.scrollTop, V = { day: dayView, week: weekView, month: monthView, vip: vipView, shop: shopView };
   el.innerHTML = `<div id="evx"><button data-act="eback" aria-label="Schließen">✕</button></div>${V[ev] ? V[ev]() : packView(ev)}`;
   el.scrollTop = y;
 }
@@ -566,6 +575,7 @@ function act(a) {
   else if (a === 'sell') sell();
   else if (a === 'stash') stash();
   else if (a === 'bag') openBag();
+  else if (a === 'goods') { const q = S.b[sel]; if (q) openGoods(q.g || q.c, q.l); }
   else if (a.startsWith('take-')) take(+a.slice(5));
   else if (a.startsWith('deal-')) buy(+a.slice(5));
   else if (a === 'month') openEv('month');
@@ -638,7 +648,7 @@ G.addEventListener('pointermove', e => {
   if (!D || e.pointerId !== D.id) return;
   const q = S.b[D.i], el = els[D.i]; if (!q || q.x || !el) return;
   if (!D.moved && Math.hypot(e.clientX - D.x, e.clientY - D.y) < 8) return;
-  if (!D.moved && menu) { menu = false; drawInfo(); }
+  if (!D.moved) { menu = false; $('info').hidden = true; }
   D.moved = true; el.classList.add('drag'); el.style.transition = 'none';
   const r = area(G);
   el.style.transform = `translate(${e.clientX / Z - r.left - cw / 2}px,${e.clientY / Z - r.top - cell / 2}px) scale(1.15)`;
@@ -646,7 +656,7 @@ G.addEventListener('pointermove', e => {
 G.addEventListener('pointerup', e => {
   if (!D || e.pointerId !== D.id) return;
   const d = D, q = S.b[d.i]; D = null; idle = 0;
-  if (d.moved) { const j = at(e); if (j < 0 || !move(d.i, j)) drawBoard(); return; }
+  if (d.moved) { const j = at(e); if (j < 0 || !move(d.i, j)) { drawBoard(); drawInfo(); } return; }
   menu = !!q && !q.g && !(menu && sel === d.i); sel = q && (menu || q.g) ? d.i : -1;
   if (q && q.g && produce(d.i)) return;
   drawBoard(); drawInfo();
