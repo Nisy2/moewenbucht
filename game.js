@@ -86,8 +86,11 @@ function ready(o) {
   return Object.keys(need).every(k => { const [c, l] = k.split(','); return count(c, +l) >= need[k]; });
 }
 function chapter() { let k = 0; CHAPTERS.forEach((q, i) => { if (S.done >= q.start) k = i; }); return k; }
+// Wuensche der Gaeste steigen langsam mit dem Bau: [ab so vielen Bauten, Stufe]
+const TOP = [[0, 4], [5, 5], [11, 6], [29, 7], [44, 8]], LOW = [[0, 2], [11, 3], [29, 4], [59, 5]];
+const stage = T => T.reduce((v, q) => S.done >= q[0] ? q[1] : v, 1);
 function newOrder() {
-  const top = Math.min(8, 4 + Math.floor(S.done / 3)), low = Math.min(5, 2 + Math.floor(S.done / 5));
+  const top = stage(TOP), low = stage(LOW);
   const busy = S.orders.map(o => o.w), people = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0) && !busy.includes(k));
   const items = [], n = S.done >= 2 && Math.random() < 0.45 ? 2 : 1;
   for (let i = 0; i < n; i++) {
@@ -97,7 +100,7 @@ function newOrder() {
     if (i === 0 && S.gens.length > 2 && Math.random() < 0.25) c = S.gens[S.gens.length - 1];
     items.push([c, Math.max(2, low + rnd(top - low + 1) - i)]);
   }
-  return { w: people[rnd(people.length)], i: items, co: Math.round((6 + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
+  return { w: people[rnd(people.length)], i: items, co: Math.round((4 + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
 }
 function tick() {
   const now = Date.now();
@@ -111,9 +114,9 @@ function freeNear(i) {
   return best;
 }
 function placeWaiting() { while (S.wait.length) { const j = freeNear(31); if (j < 0) return; S.b[j] = { g: S.wait.shift() }; popped.add(j); } }
-// Bessere Maschinen erst nach Baufortschritt: x2 mit dem Hotel (Level 16), x4 mit dem Schwimmbad (Level 41)
-const FREE2 = CHAPTERS[1].start, FREE4 = CHAPTERS[3].start;
-const cap = () => S.done >= FREE4 ? 4 : S.done >= FREE2 ? 2 : 1, mult = () => Math.min(S.mult, cap());
+// Bessere Maschinen nach Baufortschritt: x2 ab Level 6, x4 ab Level 30, x8 ab Level 60 (Marktkiste), x16 ab Level 106 (Wintersack)
+const FREE = [[0, 1], [5, 2], [29, 4], [59, 8], [105, 16]];
+const cap = () => stage(FREE), mult = () => Math.min(S.mult, cap()), nextFree = () => FREE.find(q => q[0] > S.done);
 function produce(i) {
   // x2 kostet 2 Energie und bringt gleich Stufe 2, x4 kostet 4 und bringt Stufe 3: so viel wie 2 oder 4 einzelne Waren.
   // Reicht die Energie nicht, gilt die naechstkleinere Einstellung. Die gesparten Schritte zaehlen fuer die Tagesaufgaben
@@ -123,7 +126,11 @@ function produce(i) {
   if (!useEnergy(m)) { noEnergy(); return false; }
   const l = Math.log2(m) + (Math.random() < 0.25 ? 2 : 1);
   S.b[j] = { c: g, l }; flyFrom[j] = i; snd(380 + l * 60); note('tap', m);
-  if (m > 1) { note('merge', m - 1, g); note('make', 1, g, l); }
+  if (m > 1) {
+    note('merge', m - 1, g); for (let k = 2, n = m / 2; n >= 1; k++, n /= 2) note('make', n, g, k);
+    if (l > Math.log2(m) + 1) note('make', 1, g, l);
+    if (m > 4) gain(m > 8 ? 4 : 1); // Event-Punkte, die das Kombinieren gebracht haette
+  }
   changed(); return true;
 }
 function move(a, b) {
@@ -155,12 +162,17 @@ function serve(k) {
 }
 // Es warten GUESTS Gaeste gleichzeitig, aeltere Spielstaende mit 3 Gaesten werden aufgefuellt
 const GUESTS = 5;
+// Aeltere Spielstaende: zu schwere Wuensche tauschen, aber nur, wenn noch nichts Passendes auf der Theke liegt
+function easeOrders() {
+  const top = stage(TOP), near = ([c, l]) => l <= top || S.b.some(q => q && !q.x && !q.g && q.c === c && q.l >= l - 1);
+  S.orders = S.orders.filter(o => o.i.every(near));
+}
 function fillOrders() { const all = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0)).length; while (S.orders.length < Math.min(GUESTS, all)) S.orders.push(newOrder()); }
 function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean); const o = newOrder(); S.orders = keep; return o; }
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
   S.co -= t.cost; S.done++; S.en += 20; refreshCards(); S.cards.pend++;
-  if (S.done === FREE2 || S.done === FREE4) news.push(`Neu auf der Theke: ×${cap()}`);
+  if (S.done && FREE.some(q => q[0] === S.done)) news.push(`Neu auf der Theke: ×${cap()}`);
   if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
   if (!quiet) setTimeout(() => talk(t.d, () => {
@@ -313,7 +325,7 @@ function drawAll() {
   if (view === 'board') { drawOrders(); hint(); drawBoard(); drawInfo(); } else if (view === 'extra') drawExtra(); else drawTask();
   const t = TASKS[S.done];
   $('ge').classList.toggle('dot', freebie());
-  $('mul').hidden = view !== 'board'; $('mul').className = mult() > 1 ? 'an' : cap() < 2 ? 'zu' : ''; $('mul').innerHTML = cap() < 2 ? `${I.lock}×2` : `${I.en}×${mult()}`; $('mul').setAttribute('aria-label', cap() < 2 ? `×2 gibt es ab Level ${FREE2 + 1}` : `Energie pro Tippen: ${mult()}, die Ware kommt mit Stufe ${Math.log2(mult()) + 1}`);
+  $('mul').hidden = view !== 'board'; $('mul').className = mult() > 1 ? 'an' : cap() < 2 ? 'zu' : ''; $('mul').innerHTML = cap() < 2 ? `${I.lock}×2` : `${I.en}×${mult()}`; $('mul').setAttribute('aria-label', cap() < 2 ? `×2 gibt es ab Level ${FREE[1][0] + 1}` : `Energie pro Tippen: ${mult()}, die Ware kommt mit Stufe ${Math.log2(mult()) + 1}`);
   $('nBay').classList.toggle('dot', view !== 'bay' && ((!!t && S.co >= t.cost) || cardDot()));
   $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
 }
@@ -551,7 +563,7 @@ const DAYSTEPS = [[3, { en: 20 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, 
 const DAYNAMES = ['Sonntagsfest', 'Montagsfrühstück', 'Dienstagsmarkt', 'Mittwochspicknick', 'Donnerstagsgrillen', 'Freitagsparty', 'Samstagsausflug'];
 function newDay() {
   const g = S.gens.slice(-5), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
-  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 10 && JOBS[i].l >= 5) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
+  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 20 && JOBS[i].l >= 5) && !(S.done < 30 && JOBS[i].l >= 6) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
   while (pick.length < 10) pick.push(pool.splice(rnd(pool.length), 1)[0]);
   return { day: today(), got: 0, j: pick.sort((a, b) => a - b).map(i => {
     const J = JOBS[i], c = J.c && (J.c === 'A' ? A : B), g = J.k === 'earn' ? Math.round(J.n * (1 + Math.max(0, chapter() - 1) * 0.3) / 10) * 10 : J.n;
@@ -660,7 +672,7 @@ function act(a) {
   if (a === 'bay' || a === 'board' || a === 'extra') { $('modal').hidden = true; if (view !== a) { snd(500); go(a); } }
   else if (a === 'build') build();
   else if (a === 'sell') sell();
-  else if (a === 'mul') { const m = mult(); if (m === cap() && m < 4) toast(`×${m * 2} gibt es ab Level ${(m === 1 ? FREE2 : FREE4) + 1}.`); S.mult = m < cap() ? m * 2 : 1; snd(440 + S.mult * 60); buzz(10); store(); drawAll(); }
+  else if (a === 'mul') { const m = mult(), f = nextFree(); if (m === cap() && f) toast(`×${f[1]} gibt es ab Level ${f[0] + 1}.`); S.mult = m < cap() ? m * 2 : 1; snd(440 + S.mult * 60); buzz(10); store(); drawAll(); }
   else if (a === 'stash') stash();
   else if (a === 'bag') openBag();
   else if (a.startsWith('goods-')) { const [, c, l] = a.split('-'); snd(500); openGoods(c, +l); }
@@ -780,7 +792,7 @@ function start() {
   go('bay');
   if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
 }
-S = load(); fillOrders(); refreshCards(); start();
+S = load(); easeOrders(); fillOrders(); refreshCards(); start();
 
 // Zugriff fuer automatische Tests
 window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, openCards, cardGift, cardSwap, cardSets, get ac() { return ac; }, set cardSet(v) { cardSet = v; }, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
