@@ -43,7 +43,7 @@ C.INTRO2 = [
 ];
 C.TASKS.push(
   { n: 'Auffahrt räumen', cost: 300, d: [['fiete', 'Weg frei! Schau mal, frische Fußspuren im Sand. Schuhgröße 46, schätze ich.'], ['jule', 'Geister tragen keine Schuhe, Fiete.']] },
-  { n: 'Hoteldach decken', cost: 340, unlock: 'eis', d: [['thea', 'Auf dem Dachboden stand noch die Eismaschine von 1962. Die läuft wie am ersten Tag!'], ['mira', 'Und ich habe Zimmer 7 beobachtet. Um Punkt zehn ging das Licht an!']] },
+  { n: 'Hoteldach decken', cost: 340, unlock: 'eis', d: [['thea', 'Auf dem Dachboden stand noch die Eismaschine von 1962. Die muss ich nur noch reparieren!'], ['mira', 'Und ich habe Zimmer 7 beobachtet. Um Punkt zehn ging das Licht an!']] },
   { n: 'Hotelfenster', cost: 380, d: [['nele', 'Hallo, ich bin Nele, Malerin. Ich suche ein Zimmer mit gutem Licht.'], ['jule', 'Willkommen! Nur Zimmer 7 ist gerade etwas heikel.'], ['nele', 'Komisch. Genau dort riecht es nach frischer Ölfarbe.']] },
   { n: 'Fassade streichen', cost: 420, d: [['holm', 'Rosa? Mutig. Ich hätte ein Möwengrau mit einem Hauch Abendrot gewählt.'], ['mira', 'Seit wann kennen Sie sich denn mit Farben aus?'], ['holm', 'Ich? Gar nicht! Reiner Zufall!']] },
   { n: 'Eingang und Schild', cost: 460, unlock: 'kunst', d: [['nele', 'Unter der Treppe stand ein Malkasten. Die Pinsel sind noch feucht!'], ['jule', 'Dann ist unser Geist wohl ein Künstler.'], ['nele', 'Und ein guter! Auf dem Deckel steht nur ein Buchstabe: H.']] },

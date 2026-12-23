@@ -198,7 +198,7 @@ addStory([
    ['Rote Hütte', [[M, 'Hier richte ich mein Redaktionsbüro ein. Mit Kamin!'], [M, 'Auf dem Fensterbrett fehlt mein silberner Löffel.']]],
    ['Blaue Hütte', [[L, 'Schneelandschaften malen, bis die Finger kalt sind!'], [L, 'Komisch, meine glänzende Farbtube ist weg.']]],
    ['Große Tanne', [[BE, 'Zwölf Meter hoch und kerzengerade. Ein Prachtstück!'], [FR, 'Und ganz oben fehlt der Stern. Seufz.']]],
-   ['Kakaostand', [[FR, 'Nimm meinen Wintersack mit. Da sind Kakao und Lebkuchen drin!'], [J, 'Danke, Oma Frieda! Den Gästen wird warm ums Herz.']]],
+   ['Kakaostand', [[FR, 'Probier mal! Kakao und Lebkuchen, ganz frisch.'], [J, 'Danke, Oma Frieda! Den Gästen wird warm ums Herz.']]],
    ['Eisbahn', [[H, 'Ich war Vizemeister im Eiskunstlauf! Seht her!'], [M, 'Er ist gelandet. Allerdings nicht auf den Füßen.']]],
    ['Schneemann', [[O, 'Der Schneemann hatte Knöpfe aus Messing. Jetzt hat er keine mehr!'], [J, 'Löffel, Tube, Knöpfe. Alles glänzt.']]],
    ['Lebkuchenhaus', [[Q, 'Ist das Haus echt aus Lebkuchen?'], [FR, 'Ja, Liebes. Bitte nicht die Tür essen.']]],
@@ -257,7 +257,7 @@ addStory([
   [['Strand säubern', [[R, 'Sauber! Jetzt sieht man das Kreuz im Sand.'], [F, 'Das ist ein Seestern, Rosa.']]],
    ['Palmenhain', [[BE, 'Kokosnüsse fallen schneller, als man denkt.'], [H, 'Aua.']]],
    ['Piratenschiff', [[R, 'Die „Wilde Rosa“ schwimmt! Willkommen an Bord!'], [J, 'In der Kajüte klebt die zweite Hälfte der Karte!']]],
-   ['Bootssteg', [[R, 'Hier, meine alte Seemannskiste. Für deine Theke!'], [J, 'Kompass, Seil und Kokosnüsse? Die Gäste werden staunen.']]],
+   ['Bootssteg', [[R, 'Willkommen an Bord! Meine alte Seemannskiste habt ihr ja schon gefunden.'], [J, 'Kompass, Seil und Kokosnüsse? Die Gäste werden staunen.']]],
    ['Strandhütte', [[T, 'Hier könnte man glatt Flitterwochen machen.'], [F, 'Da sagst du was!']]],
    ['Hängematte', [[H, 'Ich teste sie nur kurz.'], [M, 'Das war vor vier Stunden.']]],
    ['Wasserfall', [[LI, 'Dahinter ist eine Höhle! Mit Zeichnungen an der Wand.'], [L, 'Zwei Piraten, die sich die Hand geben. Wie schön!']]],
@@ -294,7 +294,19 @@ addStory([
    ['Startrampe', [[ST, 'Alles bereit. Wir holen Emils Satelliten nach Hause.'], [T, 'Großvater, wir kommen.']]],
    ['Willkommensschild', [[ST, 'Er ist gelandet! In ihm liegt eine Spieldose und ein Brief.'], [T, '„Wenn ihr das hört, dann habt ihr nie aufgehört, neugierig zu sein. Euer Emil.“']]],
    ['Das Sternenfest', [[T, 'Vom kaputten Dach bis zu den Sternen. Jule, du hast uns allen ein Zuhause gebaut.'], [J, 'Wir haben das zusammen gebaut. Jeder von uns.'], [M, 'Schlagzeile: „Zweihundert Schritte ins Glück!“'], [J, 'Und du da draußen: Danke, dass du die ganze Reise dabei warst!']]]]
-], (k, i) => 600 + k * 70 + i * 15, { '0-4': 'winter', '3-3': 'pirat' });
+], (k, i) => 600 + k * 70 + i * 15, {});
+// Neue Maschinen: bis Level 70 alle 10 Level, die letzten beiden passend zu Winterdorf und Pirateninsel
+C.TASKS.forEach(t => { delete t.unlock; });
+[[10, 'garten', 'fiete', 'Hier, Theas alte Gießkanne! Damit wachsen Blumen für die Gäste.'],
+  [20, 'meer', 'fiete', 'Und nimm meinen Strandeimer. Am Strand findest du die schönsten Sachen!'],
+  [30, 'eis', 'thea', 'Übrigens: Die Eismaschine von 1962 ist repariert. Sie läuft wie am ersten Tag!'],
+  [40, 'kunst', 'nele', 'Ich schenke dir meinen Malkasten. Jetzt wird es bunt auf der Theke!'],
+  [50, 'pool', 'lina', 'Hier, meine Badetasche! Damit kannst du die Badegäste versorgen.'],
+  [60, 'laden', 'fiete', 'Und hier ist deine Marktkiste, wie versprochen!'],
+  [70, 'hof', 'gast2', 'Für dich, Liebes: ein kleiner Hühnerstall. Frische Eier fürs Café!'],
+  [100, 'winter', 'thea', 'Und für die kalten Tage bekommst du meinen Wintersack, Kind.'],
+  [160, 'pirat', 'fiete', 'Schau, was ich gefunden habe: eine alte Seemannskiste! Die gehört auf deine Theke.']
+].forEach(([lv, c, w, t]) => { const q = C.TASKS[lv - 1]; q.unlock = c; q.d.push([w, t]); });
 C.EVENTS.push(
   { c: 'winter', n: 'Winterzauber', d: 'Oma Frieda verteilt Kakao an alle.' },
   { c: 'pirat', n: 'Piratenwoche', d: 'Rosa sucht die beste Mannschaft der Küste.' }

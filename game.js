@@ -27,13 +27,13 @@ function fresh() {
     if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
-  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1,
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 1,
     orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
-    if (d && d.b && d.b.length === COLS * ROWS) { if (d.ch === undefined && d.intro2) d.ch = 1; return Object.assign(fresh(), d); }
+    if (d && d.b && d.b.length === COLS * ROWS) { if (d.ch === undefined && d.intro2) d.ch = 1; if (!d.m10) d.m10 = 0; return Object.assign(fresh(), d); }
   } catch (e) { /* neu beginnen */ }
   return fresh();
 }
@@ -87,7 +87,7 @@ function ready(o) {
 }
 function chapter() { let k = 0; CHAPTERS.forEach((q, i) => { if (S.done >= q.start) k = i; }); return k; }
 // Wuensche der Gaeste steigen langsam mit dem Bau: [ab so vielen Bauten, Stufe]
-const TOP = [[0, 2], [3, 3], [9, 4], [17, 5], [29, 6], [44, 7], [64, 8]], LOW = [[0, 2], [17, 3], [44, 4], [84, 5]];
+const TOP = [[0, 2], [3, 3], [9, 4], [17, 5], [29, 6], [44, 7], [64, 8]], LOW = [[0, 1], [5, 2], [17, 3], [44, 4], [84, 5]];
 // Leichte Wuensche zahlen am Anfang etwas mehr, damit das Bauen nicht zaeh wird: Grundbetrag und Faktor
 const BASE = [[0, 8], [29, 6], [44, 4]], PAY = [[0, 1.5], [29, 1.3], [44, 1]];
 const stage = T => T.reduce((v, q) => S.done >= q[0] ? q[1] : v, 1);
@@ -96,15 +96,15 @@ function newOrder() {
   const top = stage(TOP), low = stage(LOW), taken = new Set(), chains = new Set();
   S.orders.forEach(o => o.i.forEach(q => { taken.add(q.join()); chains.add(q[0]); }));
   const busy = S.orders.map(o => o.w), people = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0) && !busy.includes(k));
-  const items = [], n = S.done >= 5 && Math.random() < 0.45 ? 2 : 1;
-  const list = (gens, i) => { const L = []; gens.forEach(c => { for (let l = Math.max(2, low - i); l <= Math.max(2, top - i); l++) if (!taken.has(c + ',' + l)) L.push([c, l]); }); return L; };
+  const items = [], n = S.gens.length > 2 && Math.random() < 0.45 ? 2 : 1, min = S.done >= 5 ? 2 : 1;
+  const list = (gens, i) => { const L = []; gens.forEach(c => { for (let l = Math.max(min, low - i); l <= Math.max(min, top - i); l++) if (!taken.has(c + ',' + l)) L.push([c, l]); }); return L; };
   for (let i = 0; i < n; i++) {
-    // meist die neueren Waren, damit die Theke nicht ueberlaeuft
-    let L = i === 0 && S.gens.length > 2 && Math.random() < 0.25 ? list(S.gens.slice(-1), i) : Math.random() < 0.8 ? list(S.gens.slice(-5), i) : [];
-    if (!L.some(q => !chains.has(q[0]))) L = list(S.gens, i);
-    const other = L.filter(q => !chains.has(q[0])); if (other.length) L = other;
+    // Alle Maschinen kommen reihum dran: gewuenscht wird, was laenger nicht dran war
+    let L = list(S.gens, i); const other = L.filter(q => !chains.has(q[0])); if (other.length) L = other;
     if (!L.length) break;
-    const q = L[rnd(L.length)]; items.push(q); taken.add(q.join()); chains.add(q[0]);
+    const cs = [...new Set(L.map(q => q[0]))].sort((a, b) => (S.asked[a] || 0) - (S.asked[b] || 0)), c = cs[rnd(Math.ceil(cs.length / 2))];
+    L = L.filter(q => q[0] === c); const q = L[rnd(L.length)];
+    S.asked[c] = ++S.asked.n; items.push(q); taken.add(q.join()); chains.add(c);
   }
   if (!items.length || !people.length) return null;
   return { w: people[rnd(people.length)], i: items, co: Math.round((stage(BASE) + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * stage(PAY) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
@@ -162,7 +162,7 @@ function sell() {
 function serve(k) {
   const o = S.orders[k]; if (!o || !ready(o)) return false;
   o.i.forEach(([c, l]) => { const j = S.b.findIndex(q => q && !q.x && !q.g && q.c === c && q.l === l); S.b[j] = null; if (sel === j) sel = -1; });
-  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; const en = o.i.reduce((s, q) => s + Math.pow(2, q[1] - 1), 0) > 4 ? 2 : 1; S.en += en; snd(523, 659, 784); buzz(20);
+  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; const v = o.i.reduce((s, q) => s + Math.pow(2, q[1] - 1), 0), en = v > 4 ? 2 : v > 1 ? 1 : 0; S.en += en; snd(523, 659, 784); buzz(20);
   news.push(`+${o.co} Münzen, +${en} Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
   S.orders.splice(k, 1); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
@@ -172,11 +172,33 @@ function easeOrders() {
   const top = stage(TOP), seen = new Set(), near = ([c, l]) => l <= top || S.b.some(q => q && !q.x && !q.g && q.c === c && q.l >= l - 1);
   S.orders = S.orders.filter(o => { if (!o.i.every(near) || o.i.some(q => seen.has(q.join()))) return false; o.i.forEach(q => seen.add(q.join())); return true; });
 }
+// Einmalig: Maschinen, die nach der neuen Einteilung noch nicht dran sind, gehen zurueck. Ihre Waren werden in Muenzen ausgezahlt
+function easeGens() {
+  if (S.m10) return; S.m10 = 1;
+  const due = ['kaffee', 'backen', ...TASKS.slice(0, S.done).map(t => t.unlock).filter(Boolean)], gone = c => !due.includes(c), old = S.gens.filter(gone);
+  if (!old.length) return;
+  try { localStorage.setItem(KEY + '-alt', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
+  let co = 0; const pay = q => { co += Math.round(Math.pow(2, q.l - 1) * 1.3); return null; };
+  S.b = S.b.map(q => !q ? q : q.g ? (gone(q.g) ? null : q) : gone(q.c) ? (q.x ? { x: 1, c: 'kaffee', l: q.l } : pay(q)) : q);
+  S.bag = S.bag.filter(q => !gone(q.c) || pay(q)); S.wait = S.wait.filter(c => !gone(c)); S.gens = S.gens.filter(c => !gone(c)); S.co += co;
+  S.orders = S.orders.filter(o => !o.i.some(q => gone(q[0])));
+  if (S.ev && gone(S.ev.c)) S.ev.c = 'kaffee';
+  if (S.shop && S.shop.o) S.shop.o.forEach(q => { if (q.it && gone(q.it[0])) q.it[0] = 'kaffee'; });
+  if (S.daily && S.daily.j) S.daily.j.forEach(q => { if (!q.c || !gone(q.c)) return; const a = CHAINS[q.c], b = CHAINS.backen; q.t = q.x ? q.t.replace(a.items[q.l - 1][0], b.items[q.l - 1][0]) : q.t.replace(a.gen, b.gen); q.c = 'backen'; });
+  news.push('Neue Maschinen kommen jetzt alle 10 Level.' + (co ? ` +${co} Münzen für deine Waren.` : ''));
+}
+// Die Gruppen wachsen und schrumpfen sanft: 2, 3, 4, 5, 4, 3, 2 ... mit wechselndem Hoch und Tief, nie im Sprung
+function nextSize() {
+  if (S.up > 0 && S.grp >= S.hi) { S.up = -1; S.lo = rnd(3) ? 2 : 1; } else if (S.up < 0 && S.grp <= S.lo) { S.up = 1; S.hi = 4 + rnd(2); }
+  else if (S.grp > 2 && rnd(5) === 0) return S.grp;
+  return Math.max(1, Math.min(5, S.grp + S.up));
+}
 // Gaeste kommen in Gruppen von 1 bis 5. Erst wenn alle bedient sind, kommt die naechste Gruppe
 function fillOrders() {
   if (S.orders.length) return;
-  const n = [1, 1, 2, 2, 3, 3, 3, 4, 4, 5][rnd(10)];
+  const n = nextSize();
   while (S.orders.length < n) { const o = newOrder(); if (!o) break; S.orders.push(o); }
+  S.grp = S.orders.length; if (S.grp < n) S.up = -1; // so viele verschiedene Waren gibt es noch nicht
   rowX = 0; $('brow').scrollLeft = 0;
 }
 function build() {
@@ -572,7 +594,7 @@ window.onPaid = id => { const k = Object.keys(PACKS).find(x => PACKS[x].id === i
 const DAYSTEPS = [[3, { en: 20 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, en: 50, gem: 10 }]];
 const DAYNAMES = ['Sonntagsfest', 'Montagsfrühstück', 'Dienstagsmarkt', 'Mittwochspicknick', 'Donnerstagsgrillen', 'Freitagsparty', 'Samstagsausflug'];
 function newDay() {
-  const g = S.gens.slice(-5), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
+  const g = S.gens.slice(), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
   const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 17 && JOBS[i].l >= 5) && !(S.done < 29 && JOBS[i].l >= 6) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
   while (pick.length < 10) pick.push(pool.splice(rnd(pool.length), 1)[0]);
   return { day: today(), got: 0, j: pick.sort((a, b) => a - b).map(i => {
@@ -754,7 +776,8 @@ const at = e => {
 };
 const G = $('grid');
 G.addEventListener('pointerdown', e => {
-  audio(); idle = 0; if (D) return;
+  audio(); idle = 0;
+  if (D) { if (!e.isPrimary) return; D = null; drawBoard(); } // haengen gebliebene Beruehrung loesen
   const i = at(e); if (i < 0) return;
   D = { id: e.pointerId, i, x: e.clientX, y: e.clientY, moved: false };
   try { G.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
@@ -802,7 +825,7 @@ function start() {
   go('bay');
   if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
 }
-S = load(); easeOrders(); fillOrders(); refreshCards(); start();
+S = load(); easeGens(); easeOrders(); fillOrders(); refreshCards(); start();
 
 // Zugriff fuer automatische Tests
 window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, openCards, cardGift, cardSwap, cardSets, get ac() { return ac; }, set cardSet(v) { cardSet = v; }, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
