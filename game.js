@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 // Euro-Angebote und VIP zeigen? Erst auf true stellen, wenn eine echte Bezahlung (window.Kasse) eingebaut ist
 const KAUF = false;
 document.body.classList.toggle('ohne', !KAUF);
-const COLS = 7, ROWS = 9, MAXE = 100, REGEN = 60000, KEY = 'moewenbucht1';
+const COLS = 6, ROWS = 8, MID = 27, MAXE = 100, REGEN = 60000, KEY = 'moewenbucht1';
 const rnd = n => Math.random() * n | 0;
 const I = {
   lock: '<i><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#4b3350" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11.500" rx="3" fill="#ffc94d" stroke="#4b3350" stroke-width="1.8"/><circle cx="12" cy="16" r="2" fill="#4b3350"/></svg></i>',
@@ -24,15 +24,38 @@ let S = null, quiet = false;
 function fresh() {
   const b = Array(COLS * ROWS).fill(null), at = (x, y) => y * COLS + x;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
-    if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
-  b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
-  b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
+    if (y < 2 || y > 6 || x === 0 || x === 5) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
+  b[at(1, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
+  b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 5)] = { c: 'backen', l: 1 };
   return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 3,
     orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 7 }, { w: 'gast2', i: [['backen', 2]], co: 7 }] };
+}
+// Alte Spielstaende hatten 7 mal 9 Felder. Maschinen und Waren bleiben, ueberzaehlige Kisten fallen weg,
+// und wenn es eng wird, werden gleiche Waren zusammengelegt
+function shrink(d) {
+  try { localStorage.setItem(KEY + '-alt4', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
+  const all = d.b.map((q, i) => q && { q, x: i % 7, y: i / 7 | 0 }).filter(Boolean), N = COLS * ROWS, far = e => Math.max(Math.abs(e.x - 3) / 3, Math.abs(e.y - 4) / 4);
+  const gens = all.filter(e => e.q.g), want = new Set((d.orders || []).flatMap(o => o.i.map(q => q.join())));
+  let goods = all.filter(e => !e.q.g && !e.q.x).sort((a, b) => b.q.l - a.q.l);
+  for (let l = 1; l < 8; l++) for (let i = 0; i < goods.length && gens.length + goods.length > N - 6; i++) {
+    const a = goods[i].q; if (a.l !== l || want.has(a.c + ',' + l)) continue;
+    const j = goods.findIndex((e, k) => k > i && e.q.c === a.c && e.q.l === l); if (j < 0) continue;
+    goods[i] = { ...goods[i], q: { c: a.c, l: l + 1 } }; goods.splice(j, 1);
+  }
+  const free = Math.max(6, Math.min(15, Math.round((63 - all.length) * 0.76)));
+  const boxes = all.filter(e => e.q.x).sort((a, b) => far(b) - far(a)).slice(0, Math.max(0, N - free - gens.length - goods.length));
+  const b = Array(N).fill(null), rest = [];
+  for (const e of [...gens, ...goods, ...boxes]) {
+    const x = e.x > 3 ? e.x - 1 : e.x, y = e.y > 4 ? e.y - 1 : e.y; let best = -1, bd = 99;
+    for (let i = 0; i < N; i++) if (!b[i]) { const r = Math.hypot(i % COLS - x, (i / COLS | 0) - y); if (r < bd) { bd = r; best = i; } }
+    if (best < 0) rest.push(e.q); else b[best] = e.q;
+  }
+  d.b = b; d.wait = [...(d.wait || []), ...rest];
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && d.b && d.b.length === 63) shrink(d);
     if (d && d.b && d.b.length === COLS * ROWS) { if (d.ch === undefined && d.intro2) d.ch = 1; if (!d.m10) d.m10 = 0; return Object.assign(fresh(), d); }
   } catch (e) { /* neu beginnen */ }
   return fresh();
@@ -120,7 +143,7 @@ function freeNear(i) {
   S.b.forEach((q, j) => { if (!q) { const d = Math.hypot(i % COLS - j % COLS, (i / COLS | 0) - (j / COLS | 0)); if (d < bd) { bd = d; best = j; } } });
   return best;
 }
-function placeWaiting() { while (S.wait.length) { const j = freeNear(31); if (j < 0) return; S.b[j] = { g: S.wait.shift() }; popped.add(j); } }
+function placeWaiting() { while (S.wait.length) { const j = freeNear(MID); if (j < 0) return; const w = S.wait.shift(); S.b[j] = w.c ? w : { g: w }; popped.add(j); } }
 // Bessere Maschinen nach Baufortschritt: x2 ab Level 6, x4 ab Level 30, x8 ab Level 60 (Marktkiste), x16 ab Level 106 (Wintersack)
 const FREE = [[0, 1], [5, 2], [29, 4], [59, 8], [105, 16]];
 const cap = () => stage(FREE), mult = () => Math.min(S.mult, cap()), nextFree = () => FREE.find(q => q[0] > S.done);
@@ -181,7 +204,7 @@ function easeGens() {
   try { localStorage.setItem(KEY + '-alt3', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
   let co = 0; const pay = q => { co += Math.round(Math.pow(2, q.l - 1) * 1.3); return null; };
   S.b = S.b.map(q => !q ? q : q.g ? (gone(q.g) ? null : q) : gone(q.c) ? (q.x ? { x: 1, c: 'kaffee', l: q.l } : pay(q)) : q);
-  S.bag = S.bag.filter(q => !gone(q.c) || pay(q)); S.wait = S.wait.filter(c => !gone(c)); S.gens = S.gens.filter(c => !gone(c)); S.co += co;
+  S.bag = S.bag.filter(q => !gone(q.c) || pay(q)); S.wait = S.wait.filter(w => !gone(w.c || w) || (w.c && pay(w))); S.gens = S.gens.filter(c => !gone(c)); S.co += co;
   S.orders = S.orders.filter(o => !o.i.some(q => gone(q[0])));
   if (S.ev && gone(S.ev.c)) S.ev.c = 'kaffee';
   if (S.shop && S.shop.o) S.shop.o.forEach(q => { if (q.it && gone(q.it[0])) q.it[0] = 'kaffee'; });
@@ -653,7 +676,7 @@ function openBag() {
   $('modal').querySelector('p').insertAdjacentHTML('afterend', `<div class="bag">${h}</div>`);
 }
 function take(i) {
-  const q = S.bag[i], j = freeNear(31); if (!q) return;
+  const q = S.bag[i], j = freeNear(MID); if (!q) return;
   if (j < 0) { toast('Die Theke ist voll.'); return; }
   S.bag.splice(i, 1); S.b[j] = q; popped.add(j); snd(440, 550); changed(); if (!quiet) openBag();
 }
@@ -663,7 +686,7 @@ function buy(i) {
   else {
     const o = S.shop.o[i]; if (!o || S.shop.got.includes(i)) return;
     if (S.gem < o.p) { toast(`Dafür brauchst du ${o.p} Juwelen.`); return; }
-    if (o.it) { const j = freeNear(31); if (j < 0) { toast('Die Theke ist voll.'); return; } S.b[j] = { c: o.it[0], l: o.it[1] }; popped.add(j); news.push('Die Ware steht auf deiner Theke.'); } else { give(o.r); news.push(words(o.r)); }
+    if (o.it) { const j = freeNear(MID); if (j < 0) { toast('Die Theke ist voll.'); return; } S.b[j] = { c: o.it[0], l: o.it[1] }; popped.add(j); news.push('Die Ware steht auf deiner Theke.'); } else { give(o.r); news.push(words(o.r)); }
     S.gem -= o.p; S.shop.got.push(i); if (i === 0) note('free', 1);
   }
   snd(523, 659, 784); changed();
