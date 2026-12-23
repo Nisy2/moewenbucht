@@ -103,7 +103,7 @@ function tick() {
   if (S.en >= MAXE || S.ts > now) S.ts = now;
   else { const n = Math.floor((now - S.ts) / REGEN); if (n > 0) { S.en = Math.min(MAXE, S.en + n); S.ts += n * REGEN; } }
 }
-function useEnergy() { tick(); if (S.en < 1) return false; if (S.en >= MAXE) S.ts = Date.now(); S.en--; return true; }
+function useEnergy(n) { tick(); if (S.en < n) return false; if (S.en >= MAXE) S.ts = Date.now(); S.en -= n; return true; }
 function freeNear(i) {
   let best = -1, bd = 1e9;
   S.b.forEach((q, j) => { if (!q) { const d = Math.hypot(i % COLS - j % COLS, (i / COLS | 0) - (j / COLS | 0)); if (d < bd) { bd = d; best = j; } } });
@@ -111,16 +111,16 @@ function freeNear(i) {
 }
 function placeWaiting() { while (S.wait.length) { const j = freeNear(31); if (j < 0) return; S.b[j] = { g: S.wait.shift() }; popped.add(j); } }
 function produce(i) {
-  // Pro Tippen 1, 2 oder 4 Waren fuer je 1 Energie. Reichen Platz oder Energie nicht, kommen so viele wie moeglich
-  const g = S.b[i].g, tune = [];
-  for (let k = 0; k < S.mult; k++) {
-    const j = freeNear(i);
-    if (j < 0) { if (k) break; toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
-    if (!useEnergy()) { if (k) break; noEnergy(); return false; }
-    S.b[j] = { c: g, l: Math.random() < 0.25 ? 2 : 1 };
-    flyFrom[j] = i; tune.push(440 + k * 70); note('tap', 1);
-  }
-  snd(...tune); changed(); return true;
+  // x2 kostet 2 Energie und bringt gleich Stufe 2, x4 kostet 4 und bringt Stufe 3: so viel wie 2 oder 4 einzelne Waren.
+  // Reicht die Energie nicht, gilt die naechstkleinere Einstellung. Die gesparten Schritte zaehlen fuer die Tagesaufgaben
+  const g = S.b[i].g, j = freeNear(i); let m = S.mult;
+  if (j < 0) { toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
+  tick(); while (m > 1 && S.en < m) m /= 2;
+  if (!useEnergy(m)) { noEnergy(); return false; }
+  const l = Math.log2(m) + (Math.random() < 0.25 ? 2 : 1);
+  S.b[j] = { c: g, l }; flyFrom[j] = i; snd(380 + l * 60); note('tap', m);
+  if (m > 1) { note('merge', m - 1, g); note('make', 1, g, l); }
+  changed(); return true;
 }
 function move(a, b) {
   const A = S.b[a], B = S.b[b];
@@ -149,6 +149,9 @@ function serve(k) {
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
   S.orders[k] = null; S.orders[k] = newOrderSafe(k); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
 }
+// Es warten GUESTS Gaeste gleichzeitig, aeltere Spielstaende mit 3 Gaesten werden aufgefuellt
+const GUESTS = 5;
+function fillOrders() { const all = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0)).length; while (S.orders.length < Math.min(GUESTS, all)) S.orders.push(newOrder()); }
 function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean); const o = newOrder(); S.orders = keep; return o; }
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
@@ -164,7 +167,7 @@ function build() {
 }
 function changed() {
   menu = false;
-  placeWaiting(); discover(); store();
+  fillOrders(); placeWaiting(); discover(); store();
   if (news.length) { toast(news.join('\n')); news.length = 0; }
   if (!quiet) drawAll();
 }
@@ -305,7 +308,7 @@ function drawAll() {
   if (view === 'board') { drawOrders(); hint(); drawBoard(); drawInfo(); } else if (view === 'extra') drawExtra(); else drawTask();
   const t = TASKS[S.done];
   $('ge').classList.toggle('dot', freebie());
-  $('mul').hidden = view !== 'board'; $('mul').className = S.mult > 1 ? 'an' : ''; $('mul').innerHTML = `${I.en}×${S.mult}`; $('mul').setAttribute('aria-label', `Waren pro Tippen: ${S.mult}`);
+  $('mul').hidden = view !== 'board'; $('mul').className = S.mult > 1 ? 'an' : ''; $('mul').innerHTML = `${I.en}×${S.mult}`; $('mul').setAttribute('aria-label', `Energie pro Tippen: ${S.mult}, die Ware kommt mit Stufe ${Math.log2(S.mult) + 1}`);
   $('nBay').classList.toggle('dot', view !== 'bay' && ((!!t && S.co >= t.cost) || cardDot()));
   $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
 }
@@ -677,7 +680,7 @@ function act(a) {
   else if (a === 'settings') settings();
   else if (a === 'sound') { S.sound = !S.sound; store(); audio(); snd(523, 659, 784); settings(); }
   else if (a === 'reset') box('Wirklich neu beginnen?', 'Dein ganzer Fortschritt wird gelöscht.', [['close', 'Nein, behalten'], ['wipe', 'Ja, alles löschen']]);
-  else if (a === 'wipe') { S = fresh(); store(); $('modal').hidden = true; start(); }
+  else if (a === 'wipe') { S = fresh(); fillOrders(); store(); $('modal').hidden = true; start(); }
   else if (a.startsWith('serve-')) { if (!serve(+a.slice(6))) { const o = S.orders[+a.slice(6)], q = o.i.find(([c, l]) => !count(c, l)) || o.i[0]; openGoods(...q); } }
 }
 $('more').addEventListener('click', () => $('brow').scrollTo({ left: 9999, behavior: 'smooth' }));
@@ -772,7 +775,7 @@ function start() {
   go('bay');
   if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
 }
-S = load(); refreshCards(); start();
+S = load(); fillOrders(); refreshCards(); start();
 
 // Zugriff fuer automatische Tests
 window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, openCards, cardGift, cardSwap, cardSets, get ac() { return ac; }, set cardSet(v) { cardSet = v; }, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
