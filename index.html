@@ -241,16 +241,16 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 <button id="dlg" hidden></button>
 <div id="fx" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
-<script src="content.js?v=f52461f600"></script>
-<script src="content2.js?v=f52461f600"></script>
-<script src="content3.js?v=f52461f600"></script>
-<script src="content4.js?v=f52461f600"></script>
-<script src="game.js?v=f52461f600"></script>
+<script src="content.js?v=e43fe653aa"></script>
+<script src="content2.js?v=e43fe653aa"></script>
+<script src="content3.js?v=e43fe653aa"></script>
+<script src="content4.js?v=e43fe653aa"></script>
+<script src="game.js?v=e43fe653aa"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = 'f52461f600'; let busy = false;
+  const VER = 'e43fe653aa'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {

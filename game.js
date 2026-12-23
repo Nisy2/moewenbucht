@@ -28,7 +28,7 @@ function fresh() {
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
   return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 3,
-    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
+    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 7 }, { w: 'gast2', i: [['backen', 2]], co: 7 }] };
 }
 function load() {
   try {
@@ -89,7 +89,7 @@ function chapter() { let k = 0; CHAPTERS.forEach((q, i) => { if (S.done >= q.sta
 // Wuensche der Gaeste steigen langsam mit dem Bau: [ab so vielen Bauten, Stufe]
 const TOP = [[0, 2], [3, 3], [9, 4], [17, 5], [29, 6], [44, 7], [64, 8]], LOW = [[0, 1], [5, 2], [17, 3], [44, 4], [84, 5]];
 // Leichte Wuensche zahlen am Anfang etwas mehr, damit das Bauen nicht zaeh wird: Grundbetrag und Faktor
-const BASE = [[0, 8], [29, 6], [44, 4]], PAY = [[0, 1.5], [29, 1.3], [44, 1]];
+const BASE = [[0, 8], [29, 6], [44, 4]], PAY = [[0, 0.75], [5, 0.85], [10, 0.95], [29, 0.9], [44, 0.75]]; // kleine Preise, dafuer auch wenige Muenzen
 const stage = T => T.reduce((v, q) => S.done >= q[0] ? q[1] : v, 1);
 // Jede Ware wird nur von einem Gast gewuenscht, moeglichst auch jede Maschine nur einmal. null = nichts Neues mehr frei
 function newOrder() {
@@ -162,7 +162,7 @@ function sell() {
 function serve(k) {
   const o = S.orders[k]; if (!o || !ready(o)) return false;
   o.i.forEach(([c, l]) => { const j = S.b.findIndex(q => q && !q.x && !q.g && q.c === c && q.l === l); S.b[j] = null; if (sel === j) sel = -1; });
-  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; snd(523, 659, 784); buzz(20);
+  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co * 0.75); S.served++; snd(523, 659, 784); buzz(20);
   news.push(`+${o.co} Münzen`); note('serve', 1); note('earn', o.co); eventPoints(o);
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.gem += 3; news.push('Bonus fürs Bedienen: +3 Juwelen'); }
   S.orders.splice(k, 1); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
@@ -405,7 +405,7 @@ function refresh() { // neuer Tag, neue Woche
   if (!S.daily || S.daily.day !== today() || !S.daily.j[0].g) S.daily = newDay();
   if (!S.shop || S.shop.day !== today()) {
     const c = S.gens[rnd(S.gens.length)], l = 4 + (S.done > 7 ? 1 : 0) + rnd(2);
-    S.shop = { day: today(), got: [], o: [{ r: { en: 20 }, p: 0 }, { r: { en: 60 }, p: 8 }, { r: { co: 50 + S.done * 6 }, p: 10 }, { it: [c, l], p: l * 2 }] };
+    S.shop = { day: today(), got: [], o: [{ r: { en: 20 }, p: 0 }, { r: { en: 60 }, p: 8 }, { r: { co: 20 + S.done * 4 }, p: 10 }, { it: [c, l], p: l * 2 }] };
   }
 }
 /* ---------- Angebote fuer Euro ----------
@@ -439,12 +439,12 @@ function timeLeft(end) {
 const monthKey = () => { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); };
 const MONTHS = [['Januar', 'Neujahrszauber', 'winter', 2, 'Schneebälle'], ['Februar', 'Monat der Herzen', 'backen', 6, 'Donuts'], ['März', 'Frühlingserwachen', 'garten', 2, 'Keimlinge'], ['April', 'Große Eiersuche', 'hof', 1, 'Ostereier'], ['Mai', 'Blütenfest', 'garten', 5, 'Margeriten'], ['Juni', 'Badespaß', 'pool', 4, 'Wasserbälle'], ['Juli', 'Strandmonat', 'meer', 3, 'Seesterne'], ['August', 'Eisfestival', 'eis', 3, 'Eistüten'], ['September', 'Obsternte', 'laden', 2, 'Äpfel'], ['Oktober', 'Goldener Herbst', 'laden', 4, 'Trauben'], ['November', 'Kakaozeit', 'winter', 4, 'Kakaotassen'], ['Dezember', 'Winterwunder', 'winter', 1, 'Schneeflocken']];
 // Punkte, Belohnung fuer alle, zusaetzliche VIP-Belohnung
-const MSTEPS = [[100, { co: 20 }, { en: 40 }], [300, { hammer: 2 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 20 }, { co: 200 }], [1500, { co: 150 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 40 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
+const MSTEPS = [[100, { co: 10 }, { en: 40 }], [300, { hammer: 2 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 20 }, { co: 200 }], [1500, { co: 80 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 40 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
 // Tauschladen: Preis in Sammelstuecken, n = so oft im Monat
 const SWAP = [{ r: { joker: 1 }, p: 150, n: 10 }, { r: { hammer: 2 }, p: 100, n: 10 }, { r: { en: 20 }, p: 100, n: 10 }, { r: { co: 0.25 }, p: 120, n: 10 }, { r: { gem: 10 }, p: 200, n: 5 }, { deko: true, p: 300, n: 1 }];
 const month = () => MONTHS[monthKey() % 12];
 const tokI = () => `<i class="tok">${item(month()[2], month()[3])}</i>`;
-const tokFor = o => Math.round((5 + o.co / 5) * (weekend() ? 1.5 : 1));
+const tokFor = o => Math.round((5 + o.co / 3.5) * (weekend() ? 1.5 : 1));
 function gain(n) { refreshMonth(); S.mon.pts += n; S.mon.tok += n; monthClaim(); note('tok', n); }
 const swapWin = s => s.r.co ? { co: Math.max(20, Math.round(s.r.co * (TASKS[S.done] || TASKS[TASKS.length - 1]).cost / 10) * 10) } : s.r;
 function swap(i) {
@@ -635,7 +635,7 @@ const weekend = () => [0, 6].includes(new Date().getDay());
 function eventPoints(o) {
   if (!S.ev) return; refresh();
   const n = tokFor(o); news.push(`+${n} ${month()[4]}`); gain(n);
-  S.ev.pts += Math.round((5 + o.co / 5) * (o.i.some(q => q[0] === S.ev.c) ? 2 : 1) * (weekend() ? 1.5 : 1));
+  S.ev.pts += Math.round((5 + o.co / 3.5) * (o.i.some(q => q[0] === S.ev.c) ? 2 : 1) * (weekend() ? 1.5 : 1));
   while (S.ev.got < STEPS.length && S.ev.pts >= STEPS[S.ev.got][0]) { const r = STEPS[S.ev.got++][1]; give(r); news.push(`Event-Belohnung: ${words(r)}`); }
 }
 function discover() {
