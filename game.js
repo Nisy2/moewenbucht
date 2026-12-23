@@ -441,14 +441,12 @@ function cardStep() { refreshCards(); if (++S.cards.o >= 3) { S.cards.o = 0; S.c
 let cardSet = 0;
 const cardHtml = (c, cls, tag, act) => `<${act ? `button data-act="${act}"` : 'div'} class="card ${cls}"><span>${cls.includes('un') ? '<b>?</b>' : c[1]()}</span><small>${c[0]}</small>${tag ? `<em>${tag}</em>` : ''}</${act ? 'button' : 'div'}>`;
 function cardView() {
-  const C = S.cards, sets = cardSets(C.key), s = cardSet, n = setN(s), big = giftOpen(4);
-  return `<div class="sec" id="sec-cards"><div class="evt"><div class="pic">${CARDI}</div><div><h2>Kartensammlung</h2><p>${MONTHS[C.key % 12][0]}: <b>${cardN()} von 36</b> Karten. ${timeLeft(packTimes().p.end)}.</p></div></div>
-    ${C.pend ? `<button class="btn" data-act="copen">${C.pend === 1 ? '1 neue Karte' : C.pend + ' neue Karten'} aufdecken</button>` : `<p class="cnext">Nächste Karte: noch ${3 - C.o === 1 ? '1 Bestellung' : 3 - C.o + ' Bestellungen'}</p>`}
+  const C = S.cards, sets = cardSets(C.key), s = cardSet;
+  const gift = (k, name, n, of, r) => `<div class="cgift ${k === 4 ? 'big' : ''}"><small>${name}</small><b>${prize(r)}</b>${C.got[k] ? '<span>✓ Abgeholt</span>' : giftOpen(k) ? `<button class="btn" data-act="cgift-${k}">Abholen</button>` : `<div class="prog"><i style="width:${n / of * 100}%"></i><em>${n}/${of}</em></div>`}</div>`;
+  return `<div class="sec" id="sec-cards"><div class="cgifts">${gift(s, sets[s].n, setN(s), 9, CGIFT[s])}${gift(4, 'Alle 4 Alben', cardN(), 36, CBIG)}</div>
+    ${C.pend ? `<button class="btn" data-act="copen">${C.pend === 1 ? '1 neue Karte' : C.pend + ' neue Karten'} aufdecken</button>` : ''}
     <div class="ctabs">${sets.map((q, i) => `<button class="${i === s ? 'on' : ''} ${giftOpen(i) ? 'dot' : ''}" data-act="cset-${i}">${q.n}<small>${C.got[i] ? '✓' : setN(i) + '/9'}</small></button>`).join('')}</div>
-    <div class="cards c${s}">${sets[s].c.map((c, i) => cardHas(s, i) ? cardHtml(c, '', C.have[s + '-' + i] > 1 ? '×' + C.have[s + '-' + i] : '') : cardHtml(c, 'un', '', 'cswap-' + i)).join('')}</div>
-    <div class="cgift"><div><small>Geschenk für dieses Album</small><b>${prize(CGIFT[s])}</b></div>${C.got[s] ? '<span>✓ Abgeholt</span>' : n === 9 ? `<button class="btn" data-act="cgift-${s}">Abholen</button>` : `<span>${n} von 9</span>`}</div>
-    <div class="cgift big"><div><small>Großes Geschenk für alle 4 Alben</small><b>${prize(CBIG)}</b></div>${C.got[4] ? '<span>✓ Abgeholt</span>' : big ? '<button class="btn" data-act="cgift-4">Abholen</button>' : `<span>${cardN()} von 36</span>`}</div>
-    <p>Karten gibt es für je 3 Bestellungen, für jeden Bau und im Tages-Event. Doppelte: <b>${C.dup}</b>. Für ${SWAPN} Doppelte bekommst du eine fehlende Karte, tippe sie einfach an.</p></div>`;
+    <div class="cards c${s}">${sets[s].c.map((c, i) => cardHas(s, i) ? cardHtml(c, '', C.have[s + '-' + i] > 1 ? '×' + C.have[s + '-' + i] : '') : cardHtml(c, 'un', '', 'cswap-' + i)).join('')}</div></div>`;
 }
 function openCards() {
   refresh(); const C = S.cards, n = Math.min(9, C.pend), sets = cardSets(C.key); if (!n) return; let h = '', first = -1;
@@ -466,7 +464,7 @@ function cardGift(s) {
 }
 function cardSwap(i, yes) {
   refresh(); const C = S.cards, id = cardSet + '-' + i, c = cardSets(C.key)[cardSet].c[i]; if (C.have[id]) return;
-  if (C.dup < SWAPN) { toast(`Diese Karte fehlt dir noch. Für ${SWAPN} Doppelte kannst du sie tauschen, du hast ${C.dup}.`); return; }
+  if (C.dup < SWAPN) { toast(`Karten gibt es für Bestellungen. ${SWAPN} Doppelte kannst du tauschen, du hast ${C.dup}.`); return; }
   if (!yes) { box(c[0], `Möchtest du ${SWAPN} Doppelte gegen diese Karte tauschen?`, [['cdo-' + i, 'Tauschen'], ['close', 'Abbrechen']]); return; }
   let need = SWAPN; C.dup -= SWAPN; for (const k in C.have) while (need && C.have[k] > 1) { C.have[k]--; need--; }
   C.have[id] = 1; $('modal').hidden = true; snd(523, 784); changed();
