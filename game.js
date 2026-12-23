@@ -26,7 +26,7 @@ function fresh() {
     if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
-  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, medals: [], joker: 0, hammer: 0, ch: 0,
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0,
     orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 8 }, { w: 'gast2', i: [['backen', 2]], co: 8 }, { w: 'gast1', i: [['kaffee', 3]], co: 10 }] };
 }
 function load() {
@@ -40,17 +40,34 @@ function store() { if (!quiet) try { localStorage.setItem(KEY, JSON.stringify(S)
 
 /* ---------- Ton ---------- */
 let ac = null;
+// iPhone: Ton geht erst beim Loslassen des Fingers an, und 'playback' spielt auch bei Stummschaltung.
+// Haengt der Ton (zum Beispiel nach einem Anruf), wird er bei der naechsten Beruehrung neu aufgebaut
+let wakeT = 0, out = null;
+function wake(on) {
+  try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch (e) { /* aeltere iPhones */ }
+  if (!ac || ac.state === 'running' || document.hidden) return;
+  const x = ac; x.resume().catch(() => {}); clearTimeout(wakeT);
+  wakeT = setTimeout(() => { if (ac === x && x.state !== 'running' && !document.hidden) { ac = null; x.close().catch(() => {}); } }, 700);
+}
+function speaker() { // etwas lauter, ohne zu uebersteuern
+  const g = ac.createGain(), k = ac.createDynamicsCompressor(); g.gain.value = 2.2; g.connect(k); k.connect(ac.destination); out = g;
+}
 function audio() {
   const A = window.AudioContext || window.webkitAudioContext;
-  if (!ac && A) ac = new A();
-  if (ac && ac.state !== 'running' && !document.hidden) ac.resume();
+  if (!ac && A) { ac = new A(); speaker(); }
+  wake(S && S.sound);
 }
+for (const t of ['touchend', 'click', 'keydown']) document.addEventListener(t, audio, true);
 function snd(...notes) {
-  if (quiet || !S.sound || !ac || ac.state !== 'running') return;
+  if (quiet || !S.sound || !ac) return;
+  const x = ac, at = Date.now();
+  if (x.state === 'running') play(notes); else x.resume().then(() => { if (x === ac && Date.now() - at < 500) play(notes); }).catch(() => {});
+}
+function play(notes) {
   notes.forEach((f, i) => {
     const t = ac.currentTime + i * 0.08, o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.2);
+    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.22);
   });
 }
 function buzz(ms) {
@@ -125,12 +142,12 @@ function serve(k) {
   coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; S.en += 2; snd(523, 659, 784); buzz(20);
   news.push(`+${o.co} Münzen, +2 Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
-  S.orders[k] = null; S.orders[k] = newOrderSafe(k); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
+  S.orders[k] = null; S.orders[k] = newOrderSafe(k); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
 }
 function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean); const o = newOrder(); S.orders = keep; return o; }
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
-  S.co -= t.cost; S.done++; S.en += 20;
+  S.co -= t.cost; S.done++; S.en += 20; refreshCards(); S.cards.pend++;
   if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
   if (!quiet) setTimeout(() => talk(t.d, () => {
@@ -222,17 +239,18 @@ function drawBoard() {
 }
 // Jedes Event und jedes Angebot hat ein eigenes Feld mit Resttagen und ein eigenes Fenster
 const GIFT = { t: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>', k: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>' };
-const SIDES = KAUF ? { tl: ['day', 'week', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop'], br: ['t', 'k', 'w', 'vip'] }
-  : { tl: ['day', 'week'], bl: ['day', 'week', 'month'], br: ['shop'] };
+const SIDES = KAUF ? { tl: ['day', 'week', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop', 'cards'], br: ['t', 'k', 'w', 'vip'] }
+  : { tl: ['day', 'week'], bl: ['day', 'week', 'month'], br: ['shop', 'cards'] };
 const weekDays = () => 7 - (new Date().getDay() + 6) % 7;
 function drawTiles(...ids) {
-  if (!S.packs || !S.packs.w || !S.mon || !S.ev || !S.daily || !S.daily.j[0].g) return;
+  if (!S.cards || !S.packs || !S.packs.w || !S.mon || !S.ev || !S.daily || !S.daily.j[0].g) return;
   const T = packTimes(), P = S.packs, n = dayDone(), d = weekDays();
   const left = k => timeLeft(T[k].end).replace('Noch ', '').replace(/Stunden?/, 'Std.').replace(/Minuten?/, 'Min.'), pack = k => P[k].got ? 'Gekauft' : left(k);
   const F = {
     day: [I.day, n >= 10 ? 'Fertig' : n + '/10', 'Tages-Event'], week: [`<i>${gen(S.ev.c)}</i>`, d === 1 ? '1 Tag' : d + ' Tage', 'Wochen-Event'], month: [tokI(), left('p'), 'Monats-Event'],
     t: [GIFT.t, pack('t'), 'Tagesangebot'], k: [GIFT.k, pack('k'), 'Kurzangebot'], w: [`<i>${item('meer', 8)}</i>`, pack('w'), 'Wochenangebot'],
-    vip: [`<i>${item('pirat', 8)}</i>`, P.p.got && P.v.got ? 'Gekauft' : left('p'), 'VIP-Angebote', 'gold'], shop: [I.gem, left('t'), 'Juwelenladen', freebie() ? 'dot' : '']
+    vip: [`<i>${item('pirat', 8)}</i>`, P.p.got && P.v.got ? 'Gekauft' : left('p'), 'VIP-Angebote', 'gold'], shop: [I.gem, left('t'), 'Juwelenladen', freebie() ? 'dot' : ''],
+    cards: [CARDI, `${cardN()}/36`, 'Kartensammlung', cardDot() ? 'dot' : '']
   };
   ids.forEach(id => { $(id).innerHTML = SIDES[id].map(k => `<button class="${F[k][3] || ''}" data-act="ev-${k}" aria-label="${F[k][2]}, ${F[k][1]}">${F[k][0]}<small>${F[k][1]}</small></button>`).join(''); });
 }
@@ -282,7 +300,7 @@ function drawAll() {
   if (view === 'board') { drawOrders(); hint(); drawBoard(); drawInfo(); } else if (view === 'extra') drawExtra(); else drawTask();
   const t = TASKS[S.done];
   $('ge').classList.toggle('dot', freebie());
-  $('nBay').classList.toggle('dot', view !== 'bay' && !!t && S.co >= t.cost);
+  $('nBay').classList.toggle('dot', view !== 'bay' && ((!!t && S.co >= t.cost) || cardDot()));
   $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
 }
 // Die Events haben kein eigenes Fenster: sie oeffnen sich ueber der Theke (oder Bucht) und fuehren dorthin zurueck
@@ -317,7 +335,7 @@ const words = r => Object.keys(r).map(k => `+${r[k]} ${NAMES[k]}`).join(', ');
 const prize = r => Object.keys(r).map(k => `<span style="white-space:nowrap">${I[k]}${r[k]}</span>`).join(' ');
 function monday() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
 function refresh() { // neuer Tag, neue Woche
-  refreshPacks(); refreshMonth();
+  refreshPacks(); refreshMonth(); refreshCards();
   const m = monday(), wk = Math.floor((Date.UTC(m.getFullYear(), m.getMonth(), m.getDate()) / 864e5 - 4) / 7);
   if (!S.ev || S.ev.wk !== wk) { const a = EVENTS.filter(x => S.gens.includes(x.c)); S.ev = { wk, c: a[wk % a.length].c, pts: 0, got: 0 }; }
   if (!S.daily || S.daily.day !== today() || !S.daily.j[0].g) S.daily = newDay();
@@ -388,6 +406,70 @@ function drawSide() {
   drawTiles('bl', 'br');
   const d = $('deko'), on = m.deko ? String(m.key) : ''; if (d.dataset.k === on) return; d.dataset.k = on;
   d.innerHTML = on ? Array.from({ length: 16 }, (_, i) => `<div style="left:${(i * 37 + 4) % 97}%;width:${16 + i * 7 % 14}px;height:${16 + i * 7 % 14}px;animation-duration:${9 + i * 5 % 7}s;animation-delay:-${i * 1.7}s">${item(month()[2], month()[3])}</div>`).join('') : '';
+}
+/* ---------- Monatliche Kartensammlung: 4 Alben mit je 9 Karten ---------- */
+const CARDI = '<i><svg viewBox="0 0 24 24" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2.500" fill="#5cb8e0" transform="rotate(-12 8 12)"/><rect x="9" y="4" width="12" height="16" rx="2.500" fill="#fff6e2" transform="rotate(8 15 12)"/><path d="M15.600 8l1.300 2.700 2.900.3-2.200 2 .7 2.900-2.700-1.400-2.500 1.500.5-2.900-2.200-1.900 2.900-.5z" fill="#ffc23d" stroke-width="1.200"/></svg></i>';
+const SETN = { kaffee: 'Im Café', backen: 'Backstube', garten: 'Blumen', meer: 'Am Strand', eis: 'Eisdiele', kunst: 'Malstunde', pool: 'Badetag', laden: 'Markttag', hof: 'Bauernhof', winter: 'Winterzeit', pirat: 'Piraten' };
+const FOLK = [['jule', 'fiete', 'mira', 'holm', 'thea', 'gast1', 'gast2', 'nele', 'ben'], ['lina', 'hinnerk', 'frieda', 'tom', 'kuno', 'rosa', 'stella', 'jule', 'fiete']];
+const CGIFT = [{ en: 80, gem: 5 }, { hammer: 3, en: 40 }, { joker: 2, gem: 5 }, { joker: 2, gem: 15 }], CBIG = { en: 200, gem: 50, joker: 3 }, SWAPN = 5;
+// Jeden Monat andere Alben: Monatsthema, Leute, Orte und ein wechselndes Thema
+function cardSets(key) {
+  const m = MONTHS[key % 12][2], ks = Object.keys(SETN).filter(k => k !== m), goods = k => ({ n: SETN[k], c: [...CHAINS[k].items.map((x, i) => [x[0], () => item(k, i + 1)]), [CHAINS[k].gen, () => gen(k)]] });
+  return [goods(m), { n: 'Leute', c: FOLK[key % 2].map(k => [PEOPLE[k].n.replace(/^(Bürgermeister|Kapitän|Bauer|Gärtner|Tierpfleger|Ritter|Kapitänin) /, ''), () => face(k, 'froh')]) },
+    { n: 'Orte', c: CHAPTERS.map((q, i) => [q.n.replace(/^(Der|Die|Das) /, ''), () => placePic(i)]).slice(key % 2 * 3, key % 2 * 3 + 9) }, goods(ks[key * 3 % ks.length])];
+}
+const pics = {};
+function placePic(i) { // als Bild, damit neun Orte auf einmal das Handy nicht bremsen
+  const q = CHAPTERS[i];
+  if (!pics[i]) {
+    const s = scene(q.start + q.len, -1, '20 170 360 360', i), ids = [...new Set((s.match(/url\(#[^)]+\)/g) || []).map(u => u.slice(5, -1)))];
+    // Die Farbverlaeufe liegen in der Seite und muessen mit ins Bild
+    const defs = ids.filter(d => !s.includes(`id="${d}"`)).map(d => $(d)).filter(Boolean).map(d => new XMLSerializer().serializeToString(d)).join('');
+    pics[i] = 'data:image/svg+xml,' + encodeURIComponent(s.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" ').replace('>', `><defs>${defs}</defs>`));
+  }
+  return `<img src="${pics[i]}" alt="">`;
+}
+const cardHas = (s, i) => (S.cards.have[s + '-' + i] || 0) > 0, setN = s => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => cardHas(s, i)).length, cardN = () => Object.keys(S.cards.have).length;
+const giftOpen = s => s === 4 ? !S.cards.got[4] && cardN() === 36 : !S.cards.got[s] && setN(s) === 9;
+const cardDot = () => !!S.cards && (S.cards.pend > 0 || [0, 1, 2, 3, 4].some(giftOpen));
+function refreshCards() {
+  const key = monthKey(); if (S.cards && S.cards.key === key) return;
+  if (S.cards) for (let s = 0; s < 5; s++) if (giftOpen(s)) { give(s === 4 ? CBIG : CGIFT[s]); news.push('Kartensammlung: ' + words(s === 4 ? CBIG : CGIFT[s])); }
+  S.cards = { key, have: {}, dup: 0, pend: 3, o: 0, got: [] };
+}
+function cardStep() { refreshCards(); if (++S.cards.o >= 3) { S.cards.o = 0; S.cards.pend++; } }
+let cardSet = 0;
+const cardHtml = (c, cls, tag, act) => `<${act ? `button data-act="${act}"` : 'div'} class="card ${cls}"><span>${cls.includes('un') ? '<b>?</b>' : c[1]()}</span><small>${c[0]}</small>${tag ? `<em>${tag}</em>` : ''}</${act ? 'button' : 'div'}>`;
+function cardView() {
+  const C = S.cards, sets = cardSets(C.key), s = cardSet, n = setN(s), big = giftOpen(4);
+  return `<div class="sec" id="sec-cards"><div class="evt"><div class="pic">${CARDI}</div><div><h2>Kartensammlung</h2><p>${MONTHS[C.key % 12][0]}: <b>${cardN()} von 36</b> Karten. ${timeLeft(packTimes().p.end)}.</p></div></div>
+    ${C.pend ? `<button class="btn" data-act="copen">${C.pend === 1 ? '1 neue Karte' : C.pend + ' neue Karten'} aufdecken</button>` : `<p class="cnext">Nächste Karte: noch ${3 - C.o === 1 ? '1 Bestellung' : 3 - C.o + ' Bestellungen'}</p>`}
+    <div class="ctabs">${sets.map((q, i) => `<button class="${i === s ? 'on' : ''} ${giftOpen(i) ? 'dot' : ''}" data-act="cset-${i}">${q.n}<small>${C.got[i] ? '✓' : setN(i) + '/9'}</small></button>`).join('')}</div>
+    <div class="cards c${s}">${sets[s].c.map((c, i) => cardHas(s, i) ? cardHtml(c, '', C.have[s + '-' + i] > 1 ? '×' + C.have[s + '-' + i] : '') : cardHtml(c, 'un', '', 'cswap-' + i)).join('')}</div>
+    <div class="cgift"><div><small>Geschenk für dieses Album</small><b>${prize(CGIFT[s])}</b></div>${C.got[s] ? '<span>✓ Abgeholt</span>' : n === 9 ? `<button class="btn" data-act="cgift-${s}">Abholen</button>` : `<span>${n} von 9</span>`}</div>
+    <div class="cgift big"><div><small>Großes Geschenk für alle 4 Alben</small><b>${prize(CBIG)}</b></div>${C.got[4] ? '<span>✓ Abgeholt</span>' : big ? '<button class="btn" data-act="cgift-4">Abholen</button>' : `<span>${cardN()} von 36</span>`}</div>
+    <p>Karten gibt es für je 3 Bestellungen, für jeden Bau und im Tages-Event. Doppelte: <b>${C.dup}</b>. Für ${SWAPN} Doppelte bekommst du eine fehlende Karte, tippe sie einfach an.</p></div>`;
+}
+function openCards() {
+  refresh(); const C = S.cards, n = Math.min(9, C.pend), sets = cardSets(C.key); if (!n) return; let h = '', first = -1;
+  for (let k = 0; k < n; k++) {
+    const s = rnd(4), i = rnd(9), id = s + '-' + i, neu = !C.have[id]; C.have[id] = (C.have[id] || 0) + 1; if (neu) { if (first < 0) first = s; } else C.dup++;
+    h += cardHtml(sets[s].c[i], 'c' + s + (neu ? ' neu' : ''), neu ? 'Neu' : 'Doppelt');
+  }
+  C.pend -= n; if (first >= 0) cardSet = first; snd(523, 659, 784, 1047); buzz(20); changed(); if (quiet) return;
+  box(n === 1 ? 'Deine Karte' : 'Deine Karten', '', [['close', 'Super!']]); $('modal').querySelector('p').outerHTML = `<div class="cards show">${h}</div>`;
+}
+function cardGift(s) {
+  refresh(); if (!giftOpen(s)) return; const r = s === 4 ? CBIG : CGIFT[s];
+  S.cards.got[s] = true; give(r); snd(523, 659, 784, 1047); buzz(40); confetti(); changed(); if (quiet) return;
+  box(s === 4 ? 'Alle Alben voll!' : 'Album voll!', `Dein Geschenk: ${words(r)}`, [['close', 'Danke!']]);
+}
+function cardSwap(i, yes) {
+  refresh(); const C = S.cards, id = cardSet + '-' + i, c = cardSets(C.key)[cardSet].c[i]; if (C.have[id]) return;
+  if (C.dup < SWAPN) { toast(`Diese Karte fehlt dir noch. Für ${SWAPN} Doppelte kannst du sie tauschen, du hast ${C.dup}.`); return; }
+  if (!yes) { box(c[0], `Möchtest du ${SWAPN} Doppelte gegen diese Karte tauschen?`, [['cdo-' + i, 'Tauschen'], ['close', 'Abbrechen']]); return; }
+  let need = SWAPN; C.dup -= SWAPN; for (const k in C.have) while (need && C.have[k] > 1) { C.have[k]--; need--; }
+  C.have[id] = 1; $('modal').hidden = true; snd(523, 784); changed();
 }
 let ev = 'day';
 function openEv(k) { $('modal').hidden = true; ev = k; snd(500); go('extra'); $('extra-view').scrollTop = 0; }
@@ -473,7 +555,7 @@ function note(k, n, c, l) {
     q.n = Math.min(q.g, q.n + n); if (q.n >= q.g) { give(q.r); news.push(`Tages-Event ${dayDone()} von 10: ${words(q.r)}`); }
   });
   while (D.got < DAYSTEPS.length && dayDone() >= DAYSTEPS[D.got][0]) {
-    const s = DAYSTEPS[D.got++]; give(s[1]); news.push(`${s[0] === 10 ? 'Tages-Event geschafft!' : 'Zwischenziel:'} ${words(s[1])}`); if (s[0] === 10) { confetti(); snd(392, 523, 659, 784, 1047); }
+    const s = DAYSTEPS[D.got++]; give(s[1]); refreshCards(); S.cards.pend++; news.push(`${s[0] === 10 ? 'Tages-Event geschafft!' : 'Zwischenziel:'} ${words(s[1])}`); if (s[0] === 10) { confetti(); snd(392, 523, 659, 784, 1047); }
   }
 }
 function dayView() {
@@ -546,7 +628,7 @@ function openGoods(c, mark) {
 // Zeigt immer nur das eine Event, das angetippt wurde
 function drawExtra() {
   refresh();
-  const el = $('extra-view'), y = el.scrollTop, V = { day: dayView, week: weekView, month: monthView, vip: vipView, shop: shopView };
+  const el = $('extra-view'), y = el.scrollTop, V = { day: dayView, week: weekView, month: monthView, vip: vipView, shop: shopView, cards: cardView };
   el.innerHTML = `<div id="evx"><button data-act="eback" aria-label="Schließen">✕</button></div>${V[ev] ? V[ev]() : packView(ev)}`;
   el.scrollTop = y;
 }
@@ -577,6 +659,11 @@ function act(a) {
   else if (a === 'month') openEv('month');
   else if (a.startsWith('ev-')) openEv(a.slice(3));
   else if (a === 'eback') { snd(500); go(from); }
+  else if (a.startsWith('cset-')) { cardSet = +a.slice(5); snd(500); drawExtra(); }
+  else if (a === 'copen') openCards();
+  else if (a.startsWith('cgift-')) cardGift(+a.slice(6));
+  else if (a.startsWith('cswap-')) cardSwap(+a.slice(6));
+  else if (a.startsWith('cdo-')) cardSwap(+a.slice(4), true);
   else if (a === 'montable') { monOpen = !monOpen; drawExtra(); }
   else if (a === 'joker' || a === 'hammer') useTool(a);
   else if (a.startsWith('swap-')) swap(+a.slice(5));
@@ -586,7 +673,7 @@ function act(a) {
   else if (a.startsWith('ch-')) { look = +a.slice(3); $('modal').hidden = true; drawBay(); }
   else if (a === 'close') { $('modal').hidden = true; if (S.intro && chapter() > S.ch) nextChapter(); else if (S.intro) monthIntro(); }
   else if (a === 'settings') settings();
-  else if (a === 'sound') { S.sound = !S.sound; store(); settings(); }
+  else if (a === 'sound') { S.sound = !S.sound; store(); audio(); snd(523, 659, 784); settings(); }
   else if (a === 'reset') box('Wirklich neu beginnen?', 'Dein ganzer Fortschritt wird gelöscht.', [['close', 'Nein, behalten'], ['wipe', 'Ja, alles löschen']]);
   else if (a === 'wipe') { S = fresh(); store(); $('modal').hidden = true; start(); }
   else if (a.startsWith('serve-')) { if (!serve(+a.slice(6))) { const o = S.orders[+a.slice(6)], q = o.i.find(([c, l]) => !count(c, l)) || o.i[0]; openGoods(...q); } }
@@ -683,8 +770,8 @@ function start() {
   go('bay');
   if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
 }
-S = load(); start();
+S = load(); refreshCards(); start();
 
 // Zugriff fuer automatische Tests
-window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
+window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, openCards, cardGift, cardSwap, cardSets, get ac() { return ac; }, set cardSet(v) { cardSet = v; }, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
 })();
