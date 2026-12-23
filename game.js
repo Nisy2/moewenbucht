@@ -496,17 +496,16 @@ function monthClaim() {
 function vipDaily() { if (KAUF && S.mon.vip && S.mon.day !== today()) { S.mon.day = today(); give(VIPDAY); news.push(`VIP-Tagesgeschenk: ${words(VIPDAY)}`); } }
 let monOpen = false;
 function monthView() {
-  const m = S.mon, M = MONTHS[m.key % 12], T = packTimes(), top = MSTEPS[MSTEPS.length - 1][0];
+  const m = S.mon, M = MONTHS[m.key % 12], T = packTimes();
   const next = MSTEPS.find(s => m.pts < s[0]);
   const shop = SWAP.map((s, i) => { const n = m.buys[i] || 0, off = n >= s.n || m.tok < s.p; if (s.r && s.r.hammer && !S.b.some(x => x && x.x)) return ''; const r = s.r && swapWin(s), k = r && Object.keys(r)[0];
     return `<button class="deal ${off ? 'no' : ''}" data-act="swap-${i}"><div class="pic">${s.deko ? tokI() : I[k]}</div>${s.deko ? 'Deko für deine Bucht' : words(r)}<small>${n >= s.n ? '' : s.n > 1 ? `Noch ${s.n - n}-mal` : 'Einmalig'}</small><u>${n >= s.n ? 'Geholt' : tokI() + s.p}</u></button>`; }).join('');
-  return `<div class="sec" id="sec-month"><div class="evt"><div class="pic">${item(M[2], M[3])}</div><div><h2>${M[1]}</h2><p>Monats-Event im ${M[0]}. ${timeLeft(T.p.end)}.</p></div></div>
+  return `<div class="sec" id="sec-month"><div class="evt"><div class="pic">${item(M[2], M[3])}</div><div><h2>${M[1]}</h2><p>${timeLeft(T.p.end)}</p></div></div>
     <div class="mnext"><span>${next ? `<b>${m.pts} von ${next[0]}</b> ${M[4]}` : `<b>Alles geschafft!</b> ${m.pts} ${M[4]}`}</span><span>${next ? prize(next[1]) : ''}</span></div>
     <div class="prog"><i style="width:${next ? m.pts / next[0] * 100 : 100}%"></i></div>
-    <p>Für jede Bestellung und Waren ab Stufe 4.</p>
     <button class="more" data-act="montable" aria-expanded="${monOpen}">${monOpen ? 'Belohnungen ausblenden' : `Alle ${MSTEPS.length} Belohnungen ansehen`}</button>
-    ${monOpen ? `<div class="mt"><div class="mr mh"><span>Gesammelt</span><span>Für alle</span>${KAUF ? '<span>VIP extra</span>' : ''}</div>${MSTEPS.map((s, i) => `<div class="mr"><span>${s[0]}</span><span class="${i < m.got ? 'ok' : ''}">${prize(s[1])}</span>${KAUF ? `<span class="vip ${i < m.vgot ? 'ok' : ''}">${prize(s[2])}</span>` : ''}</div>`).join('')}</div><p>Getauschtes zählt weiter mit. Bei ${top} gibt es die Medaille des Monats.</p>` : ''}
-    <div class="mshop"><h2>Tauschladen</h2><span>${tokI()}<b>${m.tok}</b></span></div><div class="deals">${shop}</div><p>Joker: Ware eine Stufe höher. Kistenöffner: öffnet eine Kiste. Reste werden am Monatsende zu Juwelen (50 = 1).</p>
+    ${monOpen ? `<div class="mt" style="margin-bottom:16px"><div class="mr mh"><span>Gesammelt</span><span>Für alle</span>${KAUF ? '<span>VIP extra</span>' : ''}</div>${MSTEPS.map((s, i) => `<div class="mr"><span>${s[0]}</span><span class="${i < m.got ? 'ok' : ''}">${prize(s[1])}</span>${KAUF ? `<span class="vip ${i < m.vgot ? 'ok' : ''}">${prize(s[2])}</span>` : ''}</div>`).join('')}</div>` : ''}
+    <div class="mshop"><h2>Tauschladen</h2><span>${tokI()}<b>${m.tok}</b></span></div><div class="deals">${shop}</div>
     ${S.medals.length ? `<p style="margin-top:12px"><b>Deine Medaillen</b></p><div class="medals">${S.medals.map(k => `<div><div>${item(MONTHS[k % 12][2], MONTHS[k % 12][3])}</div>${MONTHS[k % 12][0]} ${Math.floor(k / 12)}</div>`).join('')}</div>` : ''}</div>`;
 }
 function vipView() {
@@ -558,9 +557,8 @@ function note(k, n, c, l) {
 }
 function dayView() {
   const D = S.daily, done = dayDone();
-  return `<div class="sec" id="sec-day"><div class="evt"><div class="pic">${I.day}</div><div><h2>${DAYNAMES[new Date().getDay()]}</h2><p>Tages-Event. ${timeLeft(packTimes().t.end)}.</p></div></div>
-    <p style="margin-top:10px">${done >= 10 ? 'Alles geschafft! Morgen gibt es zehn neue Aufgaben.' : 'Erfülle heute alle 10 Aufgaben, dann hast du das Event geschafft.'}</p>
-    <div class="prog"><i style="width:${done * 10}%"></i></div><b>${done} von 10 Aufgaben</b>
+  return `<div class="sec" id="sec-day"><div class="evt"><div class="pic">${I.day}</div><div><h2>${DAYNAMES[new Date().getDay()]}</h2><p>${timeLeft(packTimes().t.end)}</p></div></div>
+    <div class="prog" style="margin-top:14px"><i style="width:${done * 10}%"></i></div><b>${done} von 10 Aufgaben</b>
     <div class="steps three">${DAYSTEPS.map((s, i) => `<div class="step ${i < D.got ? 'ok' : i === D.got ? 'now' : ''}"><small>${s[0]} Aufgaben</small>${prize(s[1])}</div>`).join('')}</div>
     ${D.j.slice().sort((a, b) => (a.n >= a.g) - (b.n >= b.g)).map(q => `<div class="job ${q.n >= q.g ? 'fin' : ''}"><div>${q.t}</div><span>${q.n >= q.g ? '✓ Fertig' : prize(q.r)}</span><div class="prog"><i style="width:${q.n / q.g * 100}%"></i></div><small>${q.n} von ${q.g}</small></div>`).join('')}</div>`;
 }
@@ -608,14 +606,13 @@ function openMap() {
 }
 function weekView() {
   const E = EVENTS.find(x => x.c === S.ev.c), days = weekDays(), top = STEPS[STEPS.length - 1][0];
-  return `<div class="sec" id="sec-week"><div class="evt"><div class="pic">${gen(E.c)}</div><div><h2>${E.n}</h2><p>${E.d}</p></div></div>
-    <p style="margin-top:10px">Jede Bestellung bringt Punkte, mit ${CHAINS[E.c].gen}-Waren doppelt.${weekend() ? ' Am Wochenende gibt es 50 % mehr!' : ''} ${days === 1 ? 'Endet heute.' : `Noch ${days} Tage.`}</p>
-    <div class="prog"><i style="width:${Math.min(100, S.ev.pts / top * 100)}%"></i></div><b>${S.ev.pts} Punkte</b>
+  return `<div class="sec" id="sec-week"><div class="evt"><div class="pic">${gen(E.c)}</div><div><h2>${E.n}</h2><p>${days === 1 ? 'Endet heute' : `Noch ${days} Tage`}</p></div></div>
+    <div class="prog" style="margin-top:14px"><i style="width:${Math.min(100, S.ev.pts / top * 100)}%"></i></div><b>${S.ev.pts} Punkte</b>
     <div class="steps">${STEPS.map((s, i) => `<div class="step ${i < S.ev.got ? 'ok' : i === S.ev.got ? 'now' : ''}"><small>${s[0]}</small>${prize(s[1])}</div>`).join('')}</div></div>`;
 }
 function shopView() {
   const deal = (act, pic, name, cost, off) => `<button class="deal ${off ? 'no' : ''}" data-act="${act}"><div class="pic">${pic}</div>${name}<u>${cost}</u></button>`;
-  return `<div class="sec" id="sec-shop"><h2>Juwelenladen</h2><p>Hier bezahlst du mit Juwelen aus dem Spiel. Jeden Tag neu.</p><div class="deals">${S.shop.o.map((o, i) => { const g = S.shop.got.includes(i); return deal('deal-' + i, o.it ? item(...o.it) : I[Object.keys(o.r)[0]], o.it ? CHAINS[o.it[0]].items[o.it[1] - 1][0] : words(o.r), g ? 'Abgeholt' : o.p ? I.gem + o.p : 'Gratis', g || S.gem < o.p); }).join('')}${S.slots < 10 ? deal('deal-9', crate, '+1 Lagerplatz', I.gem + 15, S.gem < 15) : ''}</div></div>`;
+  return `<div class="sec" id="sec-shop"><h2>Juwelenladen</h2><div class="deals" style="margin-top:20px">${S.shop.o.map((o, i) => { const g = S.shop.got.includes(i); return deal('deal-' + i, o.it ? item(...o.it) : I[Object.keys(o.r)[0]], o.it ? CHAINS[o.it[0]].items[o.it[1] - 1][0] : words(o.r), g ? 'Abgeholt' : o.p ? I.gem + o.p : 'Gratis', g || S.gem < o.p); }).join('')}${S.slots < 10 ? deal('deal-9', crate, '+1 Lagerplatz', I.gem + 15, S.gem < 15) : ''}</div></div>`;
 }
 // Sammlung zu einer bestellten Ware: alles aus derselben Maschine, noch unbekannte Waren als Schatten. mark = bestellte Stufe
 function openGoods(c, mark) {
