@@ -1,0 +1,676 @@
+/* Moewenbucht - Spiellogik. Laeuft offline, ohne externe Bibliotheken. */
+(function () {
+'use strict';
+const { CHAINS, PEOPLE, INTRO, TASKS, CHAPTERS, EVENTS, STEPS, WEEK, JOBS, face, scene, item, gen, crate } = window.CONTENT;
+const $ = id => document.getElementById(id);
+// Euro-Angebote und VIP zeigen? Erst auf true stellen, wenn eine echte Bezahlung (window.Kasse) eingebaut ist
+const KAUF = false;
+document.body.classList.toggle('ohne', !KAUF);
+const COLS = 7, ROWS = 9, MAXE = 100, REGEN = 60000, KEY = 'moewenbucht1';
+const rnd = n => Math.random() * n | 0;
+const I = {
+  en: '<i><svg viewBox="0 0 24 24"><path d="M14 2L4 14h7l-2 8 11-13h-7z" fill="#ffb400" stroke="#4b3350" stroke-width="1.8" stroke-linejoin="round"/></svg></i>',
+  co: '<i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc94d" stroke="#4b3350" stroke-width="1.8"/><path d="M12 7v10" stroke="#a8740c" stroke-width="3" stroke-linecap="round"/></svg></i>',
+  st: '<i><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.400 4.700 1.700 7.200L12 17.600 5.700 21.500l1.700-7.200L2 9.600 9 9z" fill="#ff7a5c" stroke="#4b3350" stroke-width="1.800" stroke-linejoin="round"/></svg></i>',
+  joker: '<i><svg viewBox="0 0 24 24"><path d="M3 21L12 12" stroke="#4b3350" stroke-width="5" stroke-linecap="round"/><path d="M3 21L12 12" stroke="#c98a55" stroke-width="2.4" stroke-linecap="round"/><path d="M15 2l2 5 5 .5-4 3.500 1.200 5.500L15 13.500 10.500 16.500l1.200-5.500-4-3.500 5-.5z" fill="#ff7ac0" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"/></svg></i>',
+  day: '<i><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3" fill="#fff6e2" stroke="#4b3350" stroke-width="1.8"/><rect x="8" y="2" width="8" height="5" rx="2" fill="#ff7a5c" stroke="#4b3350" stroke-width="1.6"/><path d="M8 14l3 3 5-6" fill="none" stroke="#3f9f3c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>',
+  hammer: '<i><svg viewBox="0 0 24 24"><path d="M5 21L13 10" stroke="#4b3350" stroke-width="5.4" stroke-linecap="round"/><path d="M5 21L13 10" stroke="#d99a5b" stroke-width="2.600" stroke-linecap="round"/><path d="M8 5l4-3 10 7-3 5-4-3-3-1z" fill="#9fb4c8" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"/></svg></i>',
+  gem: '<i><svg viewBox="0 0 24 24"><path d="M6 4h12l4 6-10 11L2 10z" fill="#b48cff" stroke="#4b3350" stroke-width="1.8" stroke-linejoin="round"/><path d="M2 10h20M9 10l3 10 3-10" fill="none" stroke="#4b3350" stroke-width="1.4"/></svg></i>'
+};
+
+/* ---------- Spielstand ---------- */
+let S = null, quiet = false;
+function fresh() {
+  const b = Array(COLS * ROWS).fill(null), at = (x, y) => y * COLS + x;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+    if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
+  b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
+  b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, medals: [], joker: 0, hammer: 0, ch: 0,
+    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 8 }, { w: 'gast2', i: [['backen', 2]], co: 8 }, { w: 'gast1', i: [['kaffee', 3]], co: 10 }] };
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && d.b && d.b.length === COLS * ROWS) { if (d.ch === undefined && d.intro2) d.ch = 1; return Object.assign(fresh(), d); }
+  } catch (e) { /* neu beginnen */ }
+  return fresh();
+}
+function store() { if (!quiet) try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* kein Speicher */ } }
+
+/* ---------- Ton ---------- */
+let ac = null;
+function audio() {
+  const A = window.AudioContext || window.webkitAudioContext;
+  if (!ac && A) ac = new A();
+  if (ac && ac.state !== 'running' && !document.hidden) ac.resume();
+}
+function snd(...notes) {
+  if (quiet || !S.sound || !ac || ac.state !== 'running') return;
+  notes.forEach((f, i) => {
+    const t = ac.currentTime + i * 0.08, o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.2);
+  });
+}
+function buzz(ms) {
+  if (quiet) return;
+  const h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.haptic;
+  if (h) h.postMessage(ms); else if (navigator.vibrate && ac) navigator.vibrate(ms);
+}
+
+/* ---------- Regeln ---------- */
+const xpNeed = () => 20 + S.lv * 15;
+const count = (c, l) => S.b.reduce((n, q) => n + (q && !q.x && !q.g && q.c === c && q.l === l ? 1 : 0), 0);
+function ready(o) {
+  const need = {};
+  o.i.forEach(q => { const k = q.join(); need[k] = (need[k] || 0) + 1; });
+  return Object.keys(need).every(k => { const [c, l] = k.split(','); return count(c, +l) >= need[k]; });
+}
+function chapter() { let k = 0; CHAPTERS.forEach((q, i) => { if (S.done >= q.start) k = i; }); return k; }
+function newOrder() {
+  const top = Math.min(8, 4 + Math.floor(S.done / 3)), low = Math.min(5, 2 + Math.floor(S.done / 5));
+  const busy = S.orders.map(o => o.w), people = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0) && !busy.includes(k));
+  const items = [], n = S.done >= 2 && Math.random() < 0.45 ? 2 : 1;
+  for (let i = 0; i < n; i++) {
+    // meist die neueren Waren, damit die Theke nicht ueberlaeuft
+    const pool = Math.random() < 0.8 ? S.gens.slice(-5) : S.gens;
+    let c = pool[rnd(pool.length)];
+    if (i === 0 && S.gens.length > 2 && Math.random() < 0.25) c = S.gens[S.gens.length - 1];
+    items.push([c, Math.max(2, low + rnd(top - low + 1) - i)]);
+  }
+  return { w: people[rnd(people.length)], i: items, co: Math.round((6 + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
+}
+function tick() {
+  const now = Date.now();
+  if (S.en >= MAXE || S.ts > now) S.ts = now;
+  else { const n = Math.floor((now - S.ts) / REGEN); if (n > 0) { S.en = Math.min(MAXE, S.en + n); S.ts += n * REGEN; } }
+}
+function useEnergy() { tick(); if (S.en < 1) return false; if (S.en >= MAXE) S.ts = Date.now(); S.en--; return true; }
+function freeNear(i) {
+  let best = -1, bd = 1e9;
+  S.b.forEach((q, j) => { if (!q) { const d = Math.hypot(i % COLS - j % COLS, (i / COLS | 0) - (j / COLS | 0)); if (d < bd) { bd = d; best = j; } } });
+  return best;
+}
+function placeWaiting() { while (S.wait.length) { const j = freeNear(31); if (j < 0) return; S.b[j] = { g: S.wait.shift() }; popped.add(j); } }
+function produce(i) {
+  const g = S.b[i].g, j = freeNear(i);
+  if (j < 0) { toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
+  if (!useEnergy()) { noEnergy(); return false; }
+  S.b[j] = { c: g, l: Math.random() < 0.25 ? 2 : 1 };
+  flyFrom[j] = i; snd(440); note('tap', 1); changed(); return true;
+}
+function move(a, b) {
+  const A = S.b[a], B = S.b[b];
+  if (!A || A.x || a === b || (B && B.x)) return false;
+  if (B && !A.g && !B.g && A.c === B.c && A.l === B.l) {
+    if (A.l >= 8) { toast('Das ist schon die höchste Stufe.'); return false; }
+    S.b[a] = null; S.b[b] = { c: A.c, l: A.l + 1 }; popped.add(b);
+    const x = b % COLS;
+    [[b - COLS, true], [b + COLS, true], [b - 1, x > 0], [b + 1, x < COLS - 1]].forEach(([n, ok]) => {
+      const q = ok && S.b[n]; if (q && q.x) { S.b[n] = { c: q.c, l: q.l }; popped.add(n); note('crate', 1); }
+    });
+    snd(392 + A.l * 60, 523 + A.l * 80); buzz(10); sel = b; sparkle(b); note('merge', 1, A.c); note('make', 1, A.c, A.l + 1); if (A.l >= 3) { gain(A.l - 2); tokFx(b, A.l - 2); }
+  } else { S.b[a] = B || null; S.b[b] = A; sel = b; }
+  changed(); return true;
+}
+const price = q => Math.max(1, Math.floor(Math.pow(2, q.l - 1) * 0.3));
+function sell() {
+  const q = S.b[sel]; if (!q || q.g || q.x) return;
+  S.co += price(q); S.b[sel] = null; sel = -1; snd(660, 880); note('sell', 1); changed();
+}
+function serve(k) {
+  const o = S.orders[k]; if (!o || !ready(o)) return false;
+  o.i.forEach(([c, l]) => { const j = S.b.findIndex(q => q && !q.x && !q.g && q.c === c && q.l === l); S.b[j] = null; if (sel === j) sel = -1; });
+  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; S.en += 2; snd(523, 659, 784); buzz(20);
+  news.push(`+${o.co} Münzen, +2 Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
+  while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
+  S.orders[k] = null; S.orders[k] = newOrderSafe(k); changed(); return true;
+}
+function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean); const o = newOrder(); S.orders = keep; return o; }
+function build() {
+  const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
+  S.co -= t.cost; S.done++; S.en += 20;
+  if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
+  snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
+  if (!quiet) setTimeout(() => talk(t.d, () => {
+    if (t.unlock) box(`Neu: ${CHAINS[t.unlock].gen}`, `Steht ab jetzt auf deiner Theke. Antippen bringt neue Waren.`, [['board', 'Zur Theke'], ['close', 'Später']]);
+    else if (chapter() > S.ch) nextChapter();
+    else if (S.done === TASKS.length) box('Alle 200 Level geschafft!', 'Die Möwenbucht strahlt vom Hafen bis zu den Sternen. Bestellungen, Tagesaufgaben und Wochen-Events gehen immer weiter.', [['close', 'Schön!']]);
+  }), 1300);
+  return true;
+}
+function changed() {
+  placeWaiting(); discover(); store();
+  if (news.length) { toast(news.join('\n')); news.length = 0; }
+  if (!quiet) drawAll();
+}
+
+/* ---------- Anzeige ---------- */
+let view = 'bay', sel = -1, cell = 50, cw = 50, idle = 0;
+const popped = new Set(), flyFrom = {}, els = {};
+function drawTop() {
+  tick();
+  // Stern oben links: Level des Spiels, gefuellt nach Muenzen fuer den naechsten Bau
+  const nt = TASKS[S.done], level = Math.min(S.done + 1, TASKS.length);
+  $('lv').innerHTML = `${I.st}${level}`; $('lv').setAttribute('aria-label', `Level ${level} von ${TASKS.length}`); $('lv').style.setProperty('--p', (nt ? Math.min(1, S.co / nt.cost) : 1) * 100 + '%');
+  const left = Math.max(0, Math.ceil((REGEN - (Date.now() - S.ts)) / 1000));
+  $('en').innerHTML = `${I.en}${S.en}${S.en < MAXE ? `<small>${left >= 60 ? '1:00' : '0:' + String(left).padStart(2, '0')}</small>` : ''}`;
+  $('co').innerHTML = `${I.co}${S.co}`; $('ge').innerHTML = `${I.gem}${S.gem}`;
+}
+// Das Spiel hat feste Masse wie auf einem langen Handy (mindestens 412 x 850) und wird als Ganzes auf den Bildschirm skaliert
+let Z = 1, WW = 412, HH = 850;
+function fit() {
+  if (!innerWidth || !innerHeight) return;
+  Z = Math.min(innerWidth / 412, innerHeight / 850); WW = innerWidth / Z; HH = innerHeight / Z;
+  const s = document.body.style, r = document.documentElement.style;
+  s.width = WW + 'px'; s.height = HH + 'px'; s.transform = `scale(${Z})`;
+  r.setProperty('--z', Z); r.setProperty('--vh', HH / 100 + 'px'); r.setProperty('--app', WW > 560 ? '440px' : '560px');
+}
+fit();
+// Lage eines Elements in Spiel-Massen (ohne Skalierung)
+const area = el => { const r = el.getBoundingClientRect(); return { left: r.left / Z, top: r.top / Z, width: r.width / Z, height: r.height / Z }; };
+function layout() {
+  const v = $('board-view'); if (v.hidden) return;
+  const h = v.clientHeight - parseFloat(getComputedStyle(v).paddingTop) - $('brow').offsetHeight - 31 - 48;
+  cell = cw = Math.floor(Math.min((Math.min(v.clientWidth, 440) - 11) / COLS, h / ROWS));
+  const g = $('grid'); g.style.width = cw * COLS + 'px'; g.style.height = cell * ROWS + 'px';
+  let s = ''; for (let i = 0; i < COLS * ROWS; i++) s += `<div class="cell" style="width:${cw}px;height:${cell}px;left:${i % COLS * cw}px;top:${(i / COLS | 0) * cell}px"><u></u></div>`;
+  g.innerHTML = s; for (const k in els) delete els[k];
+  $('brow').scrollLeft = rowX; hint();
+  drawBoard();
+}
+// Reihe mit Events und Kunden: mit dem Finger oder der Maus seitlich schieben. Der Pfeil zeigt, dass rechts ein Kunde bedient werden kann
+let rowX = 0, R = null, slid = false;
+function hint() {
+  const b = $('brow'), end = b.scrollLeft + b.clientWidth;
+  $('more').hidden = view !== 'board' || ![...$('orders').children].some(o => o.classList.contains('ready') && o.offsetLeft + o.offsetWidth * 0.6 > end);
+}
+{
+  const b = $('brow');
+  b.addEventListener('scroll', () => { if (view === 'board' && b.clientWidth) { rowX = b.scrollLeft; hint(); } }, { passive: true });
+  b.addEventListener('wheel', e => { if (!e.deltaX) { b.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  b.addEventListener('pointerdown', e => { slid = false; if (e.pointerType === 'mouse') R = { x: e.clientX, s: b.scrollLeft }; });
+  addEventListener('pointermove', e => {
+    if (!R) return; if (!(e.buttons & 1)) { R = null; return; }
+    if (!slid && Math.abs(e.clientX - R.x) < 7) return;
+    slid = true; b.scrollLeft = R.s - (e.clientX - R.x) / Z;
+  });
+  addEventListener('pointerup', () => { R = null; });
+  b.addEventListener('dragstart', e => e.preventDefault());
+  b.addEventListener('click', e => { if (slid) { slid = false; e.stopPropagation(); } }, true);
+}
+const pos = i => `translate(${i % COLS * cw}px,${(i / COLS | 0) * cell}px)`;
+function drawBoard() {
+  if (view !== 'board') { popped.clear(); return; }
+  const wanted = new Set(); S.orders.forEach(o => o.i.forEach(q => wanted.add(q.join())));
+  S.b.forEach((q, i) => {
+    let el = els[i];
+    if (!q) { if (el) { el.remove(); delete els[i]; } return; }
+    const key = q.x ? 'x' : q.g ? 'g' + q.g : q.c + q.l;
+    if (!el) { el = els[i] = document.createElement('div'); $('grid').appendChild(el); el.style.width = cw + 'px'; el.style.height = cell + 'px'; }
+    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = q.x ? crate : q.g ? gen(q.g) : item(q.c, q.l); }
+    el.className = 'it' + (q.g ? ' gen' : '') + (!q.x && !q.g && wanted.has(q.c + ',' + q.l) ? ' wanted' : '') + (sel === i ? ' sel' : '') + (popped.has(i) ? ' pop' : '');
+    el.style.transition = 'none'; el.style.transform = pos(i);
+    if (flyFrom[i] !== undefined) {
+      el.style.transform = pos(flyFrom[i]); el.getBoundingClientRect();
+      el.style.transition = 'transform .22s ease-out'; el.style.transform = pos(i); delete flyFrom[i];
+    }
+  });
+  popped.clear();
+}
+// Jedes Event und jedes Angebot hat ein eigenes Feld mit Resttagen und ein eigenes Fenster
+const GIFT = { t: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>', k: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>' }, BOOK = '<i><svg viewBox="0 0 24 24"><path d="M12 6C9 3.500 5 3.500 2.500 4.500v14C5 17.500 9 17.500 12 20c3-2.500 7-2.500 9.500-1.500v-14C19 3.500 15 3.500 12 6z" fill="#fff6e2" stroke="#4b3350" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6v14" stroke="#4b3350" stroke-width="1.500"/><circle cx="7" cy="11" r="2.200" fill="#ff7a5c"/><circle cx="17" cy="11" r="2.200" fill="#5cc3d6"/></svg></i>';
+const SIDES = KAUF ? { tl: ['day', 'week', 'month', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop', 'album'], br: ['t', 'k', 'w', 'vip'] }
+  : { tl: ['day', 'week', 'month', 'shop'], bl: ['day', 'week', 'month'], br: ['shop', 'album'] };
+const weekDays = () => 7 - (new Date().getDay() + 6) % 7;
+function drawTiles(...ids) {
+  if (!S.packs || !S.packs.w || !S.mon || !S.ev || !S.daily || !S.daily.j[0].g) return;
+  const T = packTimes(), P = S.packs, n = dayDone(), d = weekDays();
+  const left = k => timeLeft(T[k].end).replace('Noch ', '').replace(/Stunden?/, 'Std.').replace(/Minuten?/, 'Min.'), pack = k => P[k].got ? 'Gekauft' : left(k);
+  const F = {
+    day: [I.day, n >= 10 ? 'Fertig' : n + '/10', 'Tages-Event'], week: [`<i>${gen(S.ev.c)}</i>`, d === 1 ? '1 Tag' : d + ' Tage', 'Wochen-Event'], month: [tokI(), left('p'), 'Monats-Event'],
+    t: [GIFT.t, pack('t'), 'Tagesangebot'], k: [GIFT.k, pack('k'), 'Kurzangebot'], w: [`<i>${item('meer', 8)}</i>`, pack('w'), 'Wochenangebot'],
+    vip: [`<i>${item('pirat', 8)}</i>`, P.p.got && P.v.got ? 'Gekauft' : left('p'), 'VIP-Angebote', 'gold'], shop: [I.gem, left('t'), 'Juwelenladen', freebie() ? 'dot' : ''], album: [BOOK, `${Object.keys(S.album).length}/${Object.keys(CHAINS).length * 8}`, 'Sammelalbum']
+  };
+  ids.forEach(id => { $(id).innerHTML = SIDES[id].map(k => `<button class="${F[k][3] || ''}" data-act="ev-${k}" aria-label="${F[k][2]}, ${F[k][1]}">${F[k][0]}<small>${F[k][1]}</small></button>`).join(''); });
+}
+function drawOrders() {
+  drawTiles('tl');
+  $('orders').innerHTML = S.orders.map((o, k) => {
+    const ok = ready(o), used = {};
+    return `<button class="order ${ok ? 'ready' : ''}" data-act="serve-${k}" aria-label="Bestellung von ${PEOPLE[o.w].n}"><div class="who"><span>${face(o.w, ok ? 'froh' : '')}</span><div class="pay"><b>${I.co}${o.co}</b><b>${tokI()}${tokFor(o)}</b></div></div><div class="wants">${o.i.map(([c, l]) => {
+      const key = c + l; used[key] = (used[key] || 0) + 1;
+      return `<div class="want ${count(c, l) >= used[key] ? 'ok' : ''}">${item(c, l)}</div>`; }).join('')}</div><div class="go">${ok ? 'Servieren' : PEOPLE[o.w].n.replace(/^(Bürgermeister|Kapitän|Kapitänin|Bauer|Gärtner|Tierpfleger|Ritter|Oma|Tante|Frau|Herr) /, '')}</div></button>`;
+  }).join('');
+}
+function drawInfo() {
+  const q = S.b[sel]; let h;
+  const bagBtn = `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>`;
+  if (!q) h = `<div>${S.done < 3 ? 'Tippe auf Kaffeemaschine oder Backofen. Ziehe Gleiches aufeinander.' : 'Kombiniere Gleiches und serviere Bestellungen.'}</div>${bagBtn}`;
+  else if (q.x) h = `<div><b>Alte Kiste</b><br>Kombiniere direkt daneben${S.hammer ? ' oder nimm den Kistenöffner' : ', um sie zu öffnen'}.</div>${S.hammer ? `<button class="tl" data-act="hammer">${I.hammer}Öffnen (${S.hammer})</button>` : ''}`;
+  else if (q.g) h = `<div><b>${CHAINS[q.g].gen}</b><br>Antippen kostet 1 Energie und bringt neue Ware.</div>`;
+  else { const L = CHAINS[q.c].items; h = `<div><b>${L[q.l - 1][0]}</b> Stufe ${q.l}<br>${q.l < 8 ? 'Ergibt: ' + L[q.l][0] : 'Höchste Stufe'}</div>${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash">Lagern</button><button data-act="sell" aria-label="Verkaufen">${I.co.replace('<i>', '<i style="display:inline-block;width:16px;height:16px;vertical-align:-3px">')} +${price(q)}</button>`; }
+  $('info').innerHTML = h;
+}
+function drawTask() {
+  const ch = chapter(), num = S.done - CHAPTERS[ch].start, all = CHAPTERS[ch].len;
+  const t = TASKS[S.done], pr = `<div class="prog"><i style="width:${num / all * 100}%"></i></div>`;
+  $('look').hidden = !ch; $('look').textContent = CHAPTERS[shownCh].n;
+  $('task').innerHTML = t ? `<h2>${t.n}</h2>${pr}${S.co >= t.cost ? `<button class="btn" data-act="build" aria-label="Bauen für ${t.cost} Münzen">Bauen ${I.co}${t.cost}</button>` : `<button class="btn alt" data-act="board" aria-label="Noch ${t.cost - S.co} Münzen verdienen">Noch ${I.co}${t.cost - S.co}</button>`}`
+    : `<h2>Die Bucht strahlt wieder</h2><p>Servierte Bestellungen: ${S.served}</p>${pr}<button class="btn" data-act="board">Zur Theke</button>`;
+}
+// Bildausschnitt so waehlen, dass die ganze Bucht ueber der Aufgabenkarte sichtbar ist
+let look = -1, shownCh = 0;
+function drawBay(freshIdx) {
+  shownCh = look >= 0 ? look : chapter();
+  if (freshIdx !== undefined) CHAPTERS.forEach((q, i) => { if (freshIdx >= q.start) shownCh = i; });
+  drawTask();
+  const el = $('scene'), w = el.clientWidth || 375, h = el.clientHeight || 700, card = $('task').offsetHeight + 12;
+  const k = Math.max(400 / w, 610 / Math.max(120, h - card)), vw = w * k, vh = h * k;
+  el.innerHTML = scene(S.done, freshIdx === undefined ? -1 : freshIdx, [200 - vw / 2, 610 + card * k - vh, vw, vh].map(n => n.toFixed(1)).join(' '), shownCh);
+}
+function drawAll() {
+  drawTop(); if (view === 'bay') drawSide();
+  if (view === 'board') { drawOrders(); hint(); drawBoard(); drawInfo(); } else if (view === 'extra') drawExtra(); else drawTask();
+  const t = TASKS[S.done];
+  $('ge').classList.toggle('dot', freebie());
+  $('nBay').classList.toggle('dot', view !== 'bay' && !!t && S.co >= t.cost);
+  $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
+}
+// Die Events haben kein eigenes Fenster: sie oeffnen sich ueber der Theke (oder Bucht) und fuehren dorthin zurueck
+let from = 'board';
+const freebie = () => !!S.shop && !S.shop.got.includes(0);
+function go(v) {
+  if (v === 'extra' && view !== 'extra') from = view;
+  const tab = v === 'extra' ? from : v; view = v; sel = -1; look = -1; $('extra-view').hidden = v !== 'extra'; $('bay-view').hidden = v !== 'bay'; $('board-view').hidden = v !== 'board';
+  $('nBay').classList.toggle('on', tab === 'bay'); $('nBoard').classList.toggle('on', tab === 'board');
+  if (v === 'bay') drawBay(); else if (v === 'board') { drawOrders(); layout(); }
+  drawAll();
+}
+let toastT = 0;
+function toast(s) { if (quiet) return; const t = $('toast'); t.style.whiteSpace = 'pre-line'; t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1700 + (s.split('\n').length - 1) * 900); }
+function box(h, txt, btns) {
+  $('modal').innerHTML = `<div class="box"><h2>${h}</h2><p>${txt}</p>${btns.map((b, i) => `<button class="btn ${i ? 'alt' : ''}" data-act="${b[0]}">${b[1]}</button>`).join('')}</div>`; $('modal').hidden = false;
+}
+function noEnergy() { if (!quiet) box('Keine Energie mehr', 'Jede Minute kommt 1 Energie dazu, auch wenn das Spiel geschlossen ist. Bestellungen und Renovierungen geben ebenfalls Energie.', [['close', 'Alles klar']]); }
+let lines = null, li = 0, after = null;
+function talk(d, cb) { lines = d; li = 0; after = cb; say(); }
+function say() {
+  const [w, t] = lines[li];
+  $('dlg').innerHTML = `<div class="say"><div class="pic">${face(w, mood(t))}</div><b>${PEOPLE[w].n}</b><div>${t}</div><em>${li + 1 < lines.length ? 'Tippen für weiter' : 'Tippen zum Schließen'}</em></div>`; $('dlg').hidden = false;
+}
+function sayNext() { if (!lines) return; audio(); snd(500); if (++li < lines.length) say(); else { $('dlg').hidden = true; lines = null; const f = after; after = null; if (f) f(); } }
+$('dlg').addEventListener('click', sayNext);
+
+/* ---------- Events, Aufgaben, Angebote, Lager, Album ---------- */
+const news = [], NAMES = { en: 'Energie', co: 'Münzen', gem: 'Juwelen', joker: 'Joker', hammer: 'Kistenöffner' };
+function give(r) { for (const k in r) S[k] += r[k]; }
+const words = r => Object.keys(r).map(k => `+${r[k]} ${NAMES[k]}`).join(', ');
+const prize = r => Object.keys(r).map(k => `<span style="white-space:nowrap">${I[k]}${r[k]}</span>`).join(' ');
+function monday() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
+function refresh() { // neuer Tag, neue Woche
+  refreshPacks(); refreshMonth();
+  const m = monday(), wk = Math.floor((Date.UTC(m.getFullYear(), m.getMonth(), m.getDate()) / 864e5 - 4) / 7);
+  if (!S.ev || S.ev.wk !== wk) { const a = EVENTS.filter(x => S.gens.includes(x.c)); S.ev = { wk, c: a[wk % a.length].c, pts: 0, got: 0 }; }
+  if (!S.daily || S.daily.day !== today() || !S.daily.j[0].g) S.daily = newDay();
+  if (!S.shop || S.shop.day !== today()) {
+    const c = S.gens[rnd(S.gens.length)], l = 4 + (S.done > 7 ? 1 : 0) + rnd(2);
+    S.shop = { day: today(), got: [], o: [{ r: { en: 20 }, p: 0 }, { r: { en: 60 }, p: 8 }, { r: { co: 50 + S.done * 6 }, p: 10 }, { it: [c, l], p: l * 2 }] };
+  }
+}
+/* ---------- Angebote fuer Euro ----------
+   Echte Zahlung: Die App stellt window.Kasse.buy(produkt) bereit und ruft nach bestaetigter Zahlung window.onPaid(produkt) auf.
+   Ohne window.Kasse laeuft ein beschrifteter Testkauf, bei dem nichts abgebucht wird. */
+const PACKS = {
+  t: { id: 'tagesangebot', p: '0,99 €', n: ['Energie-Frühstück', 'Juwelenbeutel', 'Handwerkerpaket', 'Kleine Stärkung'], r: [{ en: 100, gem: 10 }, { gem: 25 }, { co: 0.5, en: 60 }, { en: 60, gem: 15 }] },
+  k: { id: 'kurzangebot', p: '2,99 €', n: ['Wochenstart-Paket', 'Wochenend-Paket'], r: [{ en: 250, gem: 40 }, { co: 1.5, en: 150, gem: 30 }] },
+  w: { id: 'wochenangebot', p: '4,99 €', n: ['Große Schatzkiste', 'Baumeister-Kiste'], r: [{ en: 500, co: 1, gem: 80 }, { en: 300, co: 2.5, gem: 60 }] },
+  p: { id: 'vip_pass', p: '9,99 €', n: ['VIP-Pass'], r: [{ gem: 30 }] },
+  v: { id: 'vip_kiste', p: '14,99 €', n: ['VIP-Schatzkiste'], r: [{ en: 1600, co: 4, gem: 300, joker: 5 }] }
+};
+function packTimes() { // Kurzangebot: Montag bis Mittwoch, dann Donnerstag bis Sonntag
+  const d = new Date(), m = monday(), wd = (d.getDay() + 6) % 7, day = n => new Date(m.getFullYear(), m.getMonth(), m.getDate() + n);
+  const num = x => Math.round(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5), week = Math.floor((num(m) - 4) / 7);
+  return { t: { key: num(d), v: num(d), end: day(wd + 1) }, k: { key: week * 2 + (wd > 2 ? 1 : 0), v: wd > 2 ? 1 : 0, end: day(wd > 2 ? 7 : 3) }, w: { key: week, v: week, end: day(7) }, p: { key: monthKey(), v: 0, end: new Date(d.getFullYear(), d.getMonth() + 1, 1) }, v: { key: monthKey(), v: 0, end: new Date(d.getFullYear(), d.getMonth() + 1, 1) } };
+}
+function refreshPacks() {
+  const T = packTimes(), cost = (TASKS[S.done] || TASKS[TASKS.length - 1]).cost; if (!S.packs) S.packs = {};
+  for (const k in PACKS) if (!S.packs[k] || S.packs[k].key !== T[k].key || (k === 'v' && !S.packs[k].got && !S.packs[k].r.joker)) {
+    const i = T[k].v % PACKS[k].r.length, r = Object.assign({}, PACKS[k].r[i]);
+    if (r.co) r.co = Math.max(50, Math.round(r.co * cost / 10) * 10);
+    S.packs[k] = { key: T[k].key, i, r, got: false };
+  }
+}
+function timeLeft(end) {
+  const min = Math.max(1, Math.ceil((end - Date.now()) / 60000));
+  return min < 60 ? `Noch ${min} Minute${min > 1 ? 'n' : ''}` : min < 1440 ? `Noch ${Math.floor(min / 60)} Stunde${min >= 120 ? 'n' : ''}` : min < 2880 ? 'Noch 1 Tag' : `Noch ${Math.floor(min / 1440)} Tage`;
+}
+/* ---------- Monats-Event ---------- */
+const monthKey = () => { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); };
+const MONTHS = [['Januar', 'Neujahrszauber', 'winter', 2, 'Schneebälle'], ['Februar', 'Monat der Herzen', 'backen', 6, 'Donuts'], ['März', 'Frühlingserwachen', 'garten', 2, 'Keimlinge'], ['April', 'Große Eiersuche', 'hof', 1, 'Ostereier'], ['Mai', 'Blütenfest', 'garten', 5, 'Margeriten'], ['Juni', 'Badespaß', 'pool', 4, 'Wasserbälle'], ['Juli', 'Strandmonat', 'meer', 3, 'Seesterne'], ['August', 'Eisfestival', 'eis', 3, 'Eistüten'], ['September', 'Obsternte', 'laden', 2, 'Äpfel'], ['Oktober', 'Goldener Herbst', 'laden', 4, 'Trauben'], ['November', 'Kakaozeit', 'winter', 4, 'Kakaotassen'], ['Dezember', 'Winterwunder', 'winter', 1, 'Schneeflocken']];
+// Punkte, Belohnung fuer alle, zusaetzliche VIP-Belohnung
+const MSTEPS = [[100, { en: 30 }, { en: 40 }], [300, { hammer: 2 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 60 }, { co: 200 }], [1500, { co: 150 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 100 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
+// Tauschladen: Preis in Sammelstuecken, n = so oft im Monat
+const SWAP = [{ r: { joker: 1 }, p: 150, n: 10 }, { r: { hammer: 2 }, p: 100, n: 10 }, { r: { en: 40 }, p: 100, n: 10 }, { r: { co: 0.25 }, p: 120, n: 10 }, { r: { gem: 10 }, p: 200, n: 5 }, { deko: true, p: 300, n: 1 }];
+const month = () => MONTHS[monthKey() % 12];
+const tokI = () => `<i class="tok">${item(month()[2], month()[3])}</i>`;
+const tokFor = o => Math.round((5 + o.co / 5) * (weekend() ? 1.5 : 1));
+function gain(n) { refreshMonth(); S.mon.pts += n; S.mon.tok += n; monthClaim(); note('tok', n); }
+const swapWin = s => s.r.co ? { co: Math.max(20, Math.round(s.r.co * (TASKS[S.done] || TASKS[TASKS.length - 1]).cost / 10) * 10) } : s.r;
+function swap(i) {
+  refresh(); const s = SWAP[i], m = S.mon; if (!s || (m.buys[i] || 0) >= s.n) return;
+  if (m.tok < s.p) { toast(`Dir fehlen noch ${s.p - m.tok} ${month()[4]}.`); return; }
+  m.tok -= s.p; m.buys[i] = (m.buys[i] || 0) + 1;
+  if (s.deko) { m.deko = true; news.push('Schau mal in die Bucht!'); } else { const r = swapWin(s); give(r); news.push(words(r)); }
+  snd(523, 659, 784); changed();
+}
+function useTool(k) {
+  const q = S.b[sel]; if (!q || q.g || !S[k]) return;
+  if (k === 'hammer') { if (!q.x) return; S.b[sel] = { c: q.c, l: q.l }; note('crate', 1); } else { if (q.x || q.l >= 8) return; q.l++; note('make', 1, q.c, q.l); }
+  S[k]--; popped.add(sel); sparkle(sel); snd(523, 784, 1047); buzz(20); changed();
+}
+function monthIntro() {
+  if (!S.mon || S.mon.seen || S.done < 1 || lines || !$('modal').hidden) return;
+  S.mon.seen = true; store(); const M = month();
+  box(M[1], `Sammle ${M[4]}! Du bekommst sie für jede Bestellung und wenn du Waren ab Stufe 4 herstellst. Tausche sie gegen Joker, Kistenöffner und andere Geschenke.`, [['month', 'Zum Event'], ['close', 'Später']]);
+  $('modal').querySelector('p').insertAdjacentHTML('beforebegin', `<div class="bigtok">${tokI()}</div>`);
+}
+function drawSide() {
+  if (!S.mon) return; const m = S.mon;
+  drawTiles('bl', 'br');
+  const d = $('deko'), on = m.deko ? String(m.key) : ''; if (d.dataset.k === on) return; d.dataset.k = on;
+  d.innerHTML = on ? Array.from({ length: 16 }, (_, i) => `<div style="left:${(i * 37 + 4) % 97}%;width:${16 + i * 7 % 14}px;height:${16 + i * 7 % 14}px;animation-duration:${9 + i * 5 % 7}s;animation-delay:-${i * 1.7}s">${item(month()[2], month()[3])}</div>`).join('') : '';
+}
+let ev = 'day';
+function openEv(k) { $('modal').hidden = true; ev = k; snd(500); go('extra'); $('extra-view').scrollTop = 0; }
+function tokFx(i, n) {
+  if (quiet || calm || view !== 'board') return;
+  const r = area($('grid')), x = r.left + (i % COLS + 0.5) * cw - 22, y = r.top + (i / COLS | 0) * cell - 6;
+  const b = bit('height:24px;display:flex;align-items:center;gap:2px;font-size:18px;color:#fff;text-shadow:0 0 3px #4b3350,0 0 3px #4b3350,0 1px 3px #4b3350', [{ transform: `translate(${x}px,${y}px) scale(.5)`, opacity: 1 }, { transform: `translate(${x}px,${y - 26}px) scale(1.15)`, opacity: 1, offset: 0.4 }, { transform: `translate(${x}px,${y - 54}px)`, opacity: 0 }], 1100);
+  b.innerHTML = `${tokI()}+${n}`; b.firstChild.style.cssText = 'width:24px;height:24px';
+}
+const VIPDAY = { en: 20, gem: 3 };
+function refreshMonth() {
+  const key = monthKey(), m = S.mon;
+  if (m && m.key === key) { if (m.tok === undefined) { m.tok = m.pts; m.buys = {}; } return; }
+  const rest = m ? Math.floor((m.tok || 0) / 50) : 0; if (rest) { S.gem += rest; news.push(`Übrige ${MONTHS[m.key % 12][4]} umgetauscht: +${rest} Juwelen`); }
+  S.mon = { key, pts: 0, tok: 0, buys: {}, got: 0, vip: false, vgot: 0, day: '' };
+}
+function monthClaim() {
+  const m = S.mon;
+  while (m.got < MSTEPS.length && m.pts >= MSTEPS[m.got][0]) {
+    const r = MSTEPS[m.got++][1]; give(r); news.push(`Monats-Event: ${words(r)}`);
+    if (m.got === MSTEPS.length && !S.medals.includes(m.key)) { S.medals.push(m.key); news.push(`Medaille für ${MONTHS[m.key % 12][0]} gewonnen!`); }
+  }
+  const sum = {}; while (KAUF && m.vip && m.vgot < m.got) { const r = MSTEPS[m.vgot++][2]; for (const k in r) sum[k] = (sum[k] || 0) + r[k]; }
+  if (Object.keys(sum).length) { give(sum); news.push(`VIP: ${words(sum)}`); }
+}
+function vipDaily() { if (KAUF && S.mon.vip && S.mon.day !== today()) { S.mon.day = today(); give(VIPDAY); news.push(`VIP-Tagesgeschenk: ${words(VIPDAY)}`); } }
+let monOpen = false;
+function monthView() {
+  const m = S.mon, M = MONTHS[m.key % 12], T = packTimes(), top = MSTEPS[MSTEPS.length - 1][0];
+  const next = MSTEPS.find(s => m.pts < s[0]);
+  const shop = SWAP.map((s, i) => { const n = m.buys[i] || 0, off = n >= s.n || m.tok < s.p; if (s.r && s.r.hammer && !S.b.some(x => x && x.x)) return ''; const r = s.r && swapWin(s), k = r && Object.keys(r)[0];
+    return `<button class="deal ${off ? 'no' : ''}" data-act="swap-${i}"><div class="pic">${s.deko ? tokI() : I[k]}</div>${s.deko ? 'Deko für deine Bucht' : words(r)}<small>${n >= s.n ? '' : s.n > 1 ? `Noch ${s.n - n}-mal` : 'Einmalig'}</small><u>${n >= s.n ? 'Geholt' : tokI() + s.p}</u></button>`; }).join('');
+  return `<div class="sec" id="sec-month"><div class="evt"><div class="pic">${item(M[2], M[3])}</div><div><h2>${M[1]}</h2><p>Monats-Event im ${M[0]}. ${timeLeft(T.p.end)}.</p></div></div>
+    <div class="mnext"><span>${next ? `<b>${m.pts} von ${next[0]}</b> ${M[4]}` : `<b>Alles geschafft!</b> ${m.pts} ${M[4]}`}</span><span>${next ? prize(next[1]) : ''}</span></div>
+    <div class="prog"><i style="width:${next ? m.pts / next[0] * 100 : 100}%"></i></div>
+    <p>Für jede Bestellung und Waren ab Stufe 4.</p>
+    <button class="more" data-act="montable" aria-expanded="${monOpen}">${monOpen ? 'Belohnungen ausblenden' : `Alle ${MSTEPS.length} Belohnungen ansehen`}</button>
+    ${monOpen ? `<div class="mt"><div class="mr mh"><span>Gesammelt</span><span>Für alle</span>${KAUF ? '<span>VIP extra</span>' : ''}</div>${MSTEPS.map((s, i) => `<div class="mr"><span>${s[0]}</span><span class="${i < m.got ? 'ok' : ''}">${prize(s[1])}</span>${KAUF ? `<span class="vip ${i < m.vgot ? 'ok' : ''}">${prize(s[2])}</span>` : ''}</div>`).join('')}</div><p>Getauschtes zählt weiter mit. Bei ${top} gibt es die Medaille des Monats.</p>` : ''}
+    <div class="mshop"><h2>Tauschladen</h2><span>${tokI()}<b>${m.tok}</b></span></div><div class="deals">${shop}</div><p>Joker: Ware eine Stufe höher. Kistenöffner: öffnet eine Kiste. Reste werden am Monatsende zu Juwelen (50 = 1).</p>
+    ${S.medals.length ? `<p style="margin-top:12px"><b>Deine Medaillen</b></p><div class="medals">${S.medals.map(k => `<div><div>${item(MONTHS[k % 12][2], MONTHS[k % 12][3])}</div>${MONTHS[k % 12][0]} ${Math.floor(k / 12)}</div>`).join('')}</div>` : ''}</div>`;
+}
+function vipView() {
+  return `<div class="sec" id="sec-vip"><h2>VIP-Angebote</h2><p>Kosten echtes Geld und sind freiwillig. Die Preise sind für alle gleich.${window.Kasse ? '' : ' In dieser Testversion wird nichts abgebucht.'}</p>
+    ${packCard('p', 'Gilt nur diesen Monat', `Alle VIP-Belohnungen aus dem Monats-Event, auch für schon erreichte Stufen. Dazu jeden Tag, an dem du spielst: ${words(VIPDAY)}. Kein Abo, endet von selbst.`)}${packCard('v', 'Einmal im Monat')}</div>`;
+}
+function packCard(k, title, info) {
+  const q = S.packs[k];
+  return `<div id="pack-${k}" class="pack ${k === 'p' || k === 'v' ? 'gold' : ''}"><div class="ph"><b>${title}</b><span>${timeLeft(packTimes()[k].end)}</span></div><h3>${PACKS[k].n[q.i]}</h3><div class="pr">${Object.keys(q.r).map(x => `<span>${I[x]}${q.r[x]} ${NAMES[x]}</span>`).join('')}</div>${info ? `<p>${info}</p>` : ''}${q.got ? `<div class="done">${k === 'p' ? 'Aktiv' : 'Gekauft'}</div>` : `<button class="btn" data-act="pack-${k}">${PACKS[k].p}</button>`}</div>`;
+}
+function packView(k) {
+  const title = { t: 'Tagesangebot', k: packTimes().k.v ? 'Donnerstag bis Sonntag' : 'Montag bis Mittwoch', w: 'Wochenangebot' };
+  return `<div class="sec"><h2>Sonderangebot</h2><p>Kostet echtes Geld und ist freiwillig. Alles im Spiel geht auch ohne Kauf.${window.Kasse ? '' : ' In dieser Testversion wird nichts abgebucht.'}</p>${packCard(k, title[k])}</div>`;
+}
+function openPack(k) {
+  const q = S.packs[k]; if (!KAUF || !q || q.got) return;
+  if (window.Kasse) { window.Kasse.buy(PACKS[k].id); return; }
+  box(PACKS[k].n[q.i], `${words(q.r)}${k === 'p' ? `<br>plus VIP-Belohnungen und Tagesgeschenk<br><b>${timeLeft(packTimes().p.end)} gültig</b>, kein Abo` : ''}<br><br><b>Testversion: Es wird kein Geld abgebucht.</b>`, [['paid-' + k, `Testkauf für ${PACKS[k].p}`], ['close', 'Abbrechen']]);
+}
+function paid(k) {
+  const q = S.packs && S.packs[k]; if (!KAUF || !q || q.got) return;
+  q.got = true; give(q.r); store(); $('modal').hidden = true; confetti(); snd(523, 659, 784, 1047); news.push('Danke! ' + words(q.r));
+  if (k === 'p') { S.mon.vip = true; monthClaim(); vipDaily(); }
+  changed();
+}
+window.onPaid = id => { const k = Object.keys(PACKS).find(x => PACKS[x].id === id); if (k) paid(k); };
+/* ---------- Tages-Event: 10 Aufgaben ---------- */
+const DAYSTEPS = [[3, { en: 20 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, en: 50, gem: 10 }]];
+const DAYNAMES = ['Sonntagsfest', 'Montagsfrühstück', 'Dienstagsmarkt', 'Mittwochspicknick', 'Donnerstagsgrillen', 'Freitagsparty', 'Samstagsausflug'];
+function newDay() {
+  const g = S.gens.slice(-5), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
+  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 10 && JOBS[i].l >= 5) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
+  while (pick.length < 10) pick.push(pool.splice(rnd(pool.length), 1)[0]);
+  return { day: today(), got: 0, j: pick.sort((a, b) => a - b).map(i => {
+    const J = JOBS[i], c = J.c && (J.c === 'A' ? A : B), g = J.k === 'earn' ? Math.round(J.n * (1 + Math.max(0, chapter() - 1) * 0.3) / 10) * 10 : J.n;
+    return { k: J.k, n: 0, g, c, l: J.l, x: J.x, r: J.r, t: J.t.replace('#', J.k === 'earn' ? g : J.k === 'tok' ? month()[4] : J.x ? CHAINS[c].items[J.l - 1][0] : c ? CHAINS[c].gen : '') };
+  }) };
+}
+const dayDone = () => S.daily.j.filter(q => q.n >= q.g).length;
+function note(k, n, c, l) {
+  const D = S.daily; if (!D || !D.j[0].g) return;
+  D.j.forEach(q => {
+    if (q.k !== k || q.n >= q.g || (q.c && q.c !== c) || (q.l && (q.x ? l !== q.l : l < q.l))) return;
+    q.n = Math.min(q.g, q.n + n); if (q.n >= q.g) { give(q.r); news.push(`Tages-Event ${dayDone()} von 10: ${words(q.r)}`); }
+  });
+  while (D.got < DAYSTEPS.length && dayDone() >= DAYSTEPS[D.got][0]) {
+    const s = DAYSTEPS[D.got++]; give(s[1]); news.push(`${s[0] === 10 ? 'Tages-Event geschafft!' : 'Zwischenziel:'} ${words(s[1])}`); if (s[0] === 10) { confetti(); snd(392, 523, 659, 784, 1047); }
+  }
+}
+function dayView() {
+  const D = S.daily, done = dayDone();
+  return `<div class="sec" id="sec-day"><div class="evt"><div class="pic">${I.day}</div><div><h2>${DAYNAMES[new Date().getDay()]}</h2><p>Tages-Event. ${timeLeft(packTimes().t.end)}.</p></div></div>
+    <p style="margin-top:10px">${done >= 10 ? 'Alles geschafft! Morgen gibt es zehn neue Aufgaben.' : 'Erfülle heute alle 10 Aufgaben, dann hast du das Event geschafft.'}</p>
+    <div class="prog"><i style="width:${done * 10}%"></i></div><b>${done} von 10 Aufgaben</b>
+    <div class="steps three">${DAYSTEPS.map((s, i) => `<div class="step ${i < D.got ? 'ok' : i === D.got ? 'now' : ''}"><small>${s[0]} Aufgaben</small>${prize(s[1])}</div>`).join('')}</div>
+    ${D.j.slice().sort((a, b) => (a.n >= a.g) - (b.n >= b.g)).map(q => `<div class="job ${q.n >= q.g ? 'fin' : ''}"><div>${q.t}</div><span>${q.n >= q.g ? '✓ Fertig' : prize(q.r)}</span><div class="prog"><i style="width:${q.n / q.g * 100}%"></i></div><small>${q.n} von ${q.g}</small></div>`).join('')}</div>`;
+}
+const weekend = () => [0, 6].includes(new Date().getDay());
+function eventPoints(o) {
+  if (!S.ev) return; refresh();
+  const n = tokFor(o); news.push(`+${n} ${month()[4]}`); gain(n);
+  S.ev.pts += Math.round((5 + o.co / 5) * (o.i.some(q => q[0] === S.ev.c) ? 2 : 1) * (weekend() ? 1.5 : 1));
+  while (S.ev.got < STEPS.length && S.ev.pts >= STEPS[S.ev.got][0]) { const r = STEPS[S.ev.got++][1]; give(r); news.push(`Event-Belohnung: ${words(r)}`); }
+}
+function discover() {
+  const neu = [];
+  S.b.forEach(q => { if (!q || q.x || q.g) return; const k = q.c + q.l; if (S.album[k]) return; S.album[k] = 1; if (q.l >= 3) { S.gem++; neu.push(CHAINS[q.c].items[q.l - 1][0]); } });
+}
+function stash() {
+  const q = S.b[sel]; if (!q || q.g || q.x) return;
+  if (S.bag.length >= S.slots) { toast('Das Lager ist voll.'); return; }
+  S.bag.push(q); S.b[sel] = null; sel = -1; snd(330, 440); changed();
+}
+function openBag() {
+  let h = ''; for (let i = 0; i < S.slots; i++) { const q = S.bag[i]; h += q ? `<button data-act="take-${i}" aria-label="${CHAINS[q.c].items[q.l - 1][0]} zurückholen">${item(q.c, q.l)}</button>` : '<div></div>'; }
+  box('Lager', S.bag.length ? 'Tippe eine Ware an, um sie zurückzuholen.' : 'Wähle eine Ware auf der Theke und tippe auf Lagern.', [['close', 'Schließen']]);
+  $('modal').querySelector('p').insertAdjacentHTML('afterend', `<div class="bag">${h}</div>`);
+}
+function take(i) {
+  const q = S.bag[i], j = freeNear(31); if (!q) return;
+  if (j < 0) { toast('Die Theke ist voll.'); return; }
+  S.bag.splice(i, 1); S.b[j] = q; popped.add(j); snd(440, 550); changed(); if (!quiet) openBag();
+}
+function buy(i) {
+  refresh();
+  if (i === 9) { if (S.slots >= 10) return; if (S.gem < 15) { toast('Dafür brauchst du 15 Juwelen.'); return; } S.gem -= 15; S.slots++; news.push('+1 Platz im Lager'); }
+  else {
+    const o = S.shop.o[i]; if (!o || S.shop.got.includes(i)) return;
+    if (S.gem < o.p) { toast(`Dafür brauchst du ${o.p} Juwelen.`); return; }
+    if (o.it) { const j = freeNear(31); if (j < 0) { toast('Die Theke ist voll.'); return; } S.b[j] = { c: o.it[0], l: o.it[1] }; popped.add(j); news.push('Die Ware steht auf deiner Theke.'); } else { give(o.r); news.push(words(o.r)); }
+    S.gem -= o.p; S.shop.got.push(i); if (i === 0) note('free', 1);
+  }
+  snd(523, 659, 784); changed();
+}
+function nextChapter() { const k = chapter(); go('bay'); talk(CHAPTERS[k].intro, () => { S.ch = k; store(); go('bay'); }); }
+function openMap() {
+  box('Orte', 'Wohin möchtest du schauen?', [['close', 'Schließen']]);
+  $('modal').querySelector('p').insertAdjacentHTML('afterend', `<div class="map">${CHAPTERS.map((q, i) => S.done >= q.start ? `<button class="btn alt" data-act="ch-${i}">${q.n}<small>${Math.min(q.len, S.done - q.start)} von ${q.len}</small></button>` : `<div class="btn no">${q.n}<small>ab Level ${q.start + 1}</small></div>`).join('')}</div>`);
+}
+function weekView() {
+  const E = EVENTS.find(x => x.c === S.ev.c), days = weekDays(), top = STEPS[STEPS.length - 1][0];
+  return `<div class="sec" id="sec-week"><div class="evt"><div class="pic">${gen(E.c)}</div><div><h2>${E.n}</h2><p>${E.d}</p></div></div>
+    <p style="margin-top:10px">Jede Bestellung bringt Punkte, mit ${CHAINS[E.c].gen}-Waren doppelt.${weekend() ? ' Am Wochenende gibt es 50 % mehr!' : ''} ${days === 1 ? 'Endet heute.' : `Noch ${days} Tage.`}</p>
+    <div class="prog"><i style="width:${Math.min(100, S.ev.pts / top * 100)}%"></i></div><b>${S.ev.pts} Punkte</b>
+    <div class="steps">${STEPS.map((s, i) => `<div class="step ${i < S.ev.got ? 'ok' : i === S.ev.got ? 'now' : ''}"><small>${s[0]}</small>${prize(s[1])}</div>`).join('')}</div></div>`;
+}
+function shopView() {
+  const deal = (act, pic, name, cost, off) => `<button class="deal ${off ? 'no' : ''}" data-act="${act}"><div class="pic">${pic}</div>${name}<u>${cost}</u></button>`;
+  return `<div class="sec" id="sec-shop"><h2>Juwelenladen</h2><p>Hier bezahlst du mit Juwelen aus dem Spiel. Jeden Tag neu.</p><div class="deals">${S.shop.o.map((o, i) => { const g = S.shop.got.includes(i); return deal('deal-' + i, o.it ? item(...o.it) : I[Object.keys(o.r)[0]], o.it ? CHAINS[o.it[0]].items[o.it[1] - 1][0] : words(o.r), g ? 'Abgeholt' : o.p ? I.gem + o.p : 'Gratis', g || S.gem < o.p); }).join('')}${S.slots < 10 ? deal('deal-9', crate, '+1 Lagerplatz', I.gem + 15, S.gem < 15) : ''}</div></div>`;
+}
+const albumView = () => `<div class="sec"><h2>Sammelalbum</h2><p>${Object.keys(S.album).length} von ${Object.keys(CHAINS).length * 8} entdeckt. Neue Waren ab Stufe 3 bringen 1 Juwel.</p>${Object.keys(CHAINS).map(k => `<div class="album">${CHAINS[k].items.map((_, i) => `<div class="${S.album[k + (i + 1)] ? '' : 'un'}">${item(k, i + 1)}</div>`).join('')}</div>`).join('')}</div>`;
+// Zeigt immer nur das eine Event, das angetippt wurde
+function drawExtra() {
+  refresh();
+  const el = $('extra-view'), y = el.scrollTop, V = { day: dayView, week: weekView, month: monthView, vip: vipView, shop: shopView, album: albumView };
+  el.innerHTML = `<div id="evx"><button data-act="eback" aria-label="Schließen">✕</button></div>${V[ev] ? V[ev]() : packView(ev)}`;
+  el.scrollTop = y;
+}
+
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+function daily() {
+  refresh();
+  if (S.day !== today()) {
+    S.day = today(); const i = S.cal++ % 7; give(WEEK[i]);
+    box('Schön, dass du da bist!', `Dein Geschenk für Tag ${i + 1}. Wenn du mal einen Tag auslässt, geht es einfach hier weiter.`, [['close', 'Danke!']]);
+    $('modal').querySelector('p').insertAdjacentHTML('afterend', `<div class="steps">${WEEK.map((r, k) => `<div class="step ${k < i ? 'ok' : k === i ? 'ok now' : ''}"><small>Tag ${k + 1}</small>${prize(r)}</div>`).join('')}</div>`);
+  }
+  vipDaily();
+  if (chapter() > S.ch && $('modal').hidden) nextChapter(); else monthIntro();
+  changed();
+}
+function settings() { box('Einstellungen', 'Das Spiel speichert automatisch.', [['close', 'Weiterspielen'], ['sound', S.sound ? 'Ton ist an' : 'Ton ist aus'], ['reset', 'Neu beginnen']]); }
+function act(a) {
+  audio();
+  if (a === 'bay' || a === 'board' || a === 'extra') { $('modal').hidden = true; if (view !== a) { snd(500); go(a); } }
+  else if (a === 'build') build();
+  else if (a === 'sell') sell();
+  else if (a === 'stash') stash();
+  else if (a === 'bag') openBag();
+  else if (a.startsWith('take-')) take(+a.slice(5));
+  else if (a.startsWith('deal-')) buy(+a.slice(5));
+  else if (a === 'month') openEv('month');
+  else if (a.startsWith('ev-')) openEv(a.slice(3));
+  else if (a === 'eback') { snd(500); go(from); }
+  else if (a === 'montable') { monOpen = !monOpen; drawExtra(); }
+  else if (a === 'joker' || a === 'hammer') useTool(a);
+  else if (a.startsWith('swap-')) swap(+a.slice(5));
+  else if (a.startsWith('pack-')) openPack(a.slice(5));
+  else if (a.startsWith('paid-')) paid(a.slice(5));
+  else if (a === 'look') openMap();
+  else if (a.startsWith('ch-')) { look = +a.slice(3); $('modal').hidden = true; drawBay(); }
+  else if (a === 'close') { $('modal').hidden = true; if (S.intro && chapter() > S.ch) nextChapter(); else if (S.intro) monthIntro(); }
+  else if (a === 'settings') settings();
+  else if (a === 'sound') { S.sound = !S.sound; store(); settings(); }
+  else if (a === 'reset') box('Wirklich neu beginnen?', 'Dein ganzer Fortschritt wird gelöscht.', [['close', 'Nein, behalten'], ['wipe', 'Ja, alles löschen']]);
+  else if (a === 'wipe') { S = fresh(); store(); $('modal').hidden = true; start(); }
+  else if (a.startsWith('serve-')) { if (!serve(+a.slice(6))) { const o = S.orders[+a.slice(6)]; toast('Gesucht: ' + o.i.map(([c, l]) => CHAINS[c].items[l - 1][0]).join(' und ')); } }
+}
+$('more').addEventListener('click', () => $('brow').scrollTo({ left: 9999, behavior: 'smooth' }));
+document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
+
+/* ---------- Effekte ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mood = t => /Huch|geschämt|leid|traurig|Niemals|ausgelacht/.test(t) ? 'ernst' : /\?$/.test(t) ? 'oh' : /!/.test(t) ? 'froh' : '';
+function bit(css, frames, ms, delay) {
+  const b = document.createElement('b'); b.style.cssText = css; b.style.opacity = 0; $('fx').appendChild(b);
+  b.animate(frames, { duration: ms, delay: delay || 0, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => b.remove();
+  return b;
+}
+const STAR = 'clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);';
+function sparkle(i) {
+  if (quiet || calm || view !== 'board') return;
+  const r = area($('grid')), x = r.left + (i % COLS + 0.5) * cw, y = r.top + ((i / COLS | 0) + 0.5) * cell;
+  for (let k = 0; k < 10; k++) {
+    const a = k * Math.PI / 5 + Math.random() * 0.4, d = cell * (0.6 + Math.random() * 0.6), z = 10 + rnd(12);
+    bit(`width:${z}px;height:${z}px;background:${['#ffe27a', '#ffffff', '#ffb03b'][k % 3]};${STAR}`, [{ transform: `translate(${x - z / 2}px,${y - z / 2}px) scale(.3)`, opacity: 1 }, { transform: `translate(${x - z / 2 + Math.cos(a) * d}px,${y - z / 2 + Math.sin(a) * d}px) scale(1) rotate(90deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${x - z / 2 + Math.cos(a) * d * 1.2}px,${y - z / 2 + Math.sin(a) * d * 1.2 + 10}px) scale(0) rotate(160deg)`, opacity: 0 }], 520);
+  }
+}
+function coinFx(k) {
+  const el = $('orders').children[k]; if (quiet || calm || view !== 'board' || !el) return;
+  const a = area(el), z = area($('co')), x = a.left + a.width / 2 - 13, y = a.top + a.height / 2 - 13, tx = z.left + 12, ty = z.top + 6;
+  for (let i = 0; i < 7; i++) {
+    const dx = (Math.random() - 0.5) * 90, dy = 20 + Math.random() * 50;
+    bit('width:26px;height:26px', [{ transform: `translate(${x}px,${y}px) scale(.4)`, opacity: 1 }, { transform: `translate(${x + dx}px,${y + dy}px) scale(1.1)`, opacity: 1, offset: 0.35 }, { transform: `translate(${tx}px,${ty}px) scale(.7)`, opacity: 1 }], 750, i * 45).innerHTML = I.co.replace(/<\/?i>/g, '');
+  }
+}
+function confetti() {
+  if (quiet || calm) return;
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * WW, dx = (Math.random() - 0.5) * 140, w = 7 + rnd(7);
+    bit(`width:${w}px;height:${w * 1.6}px;border-radius:2px;background:${['#ff5d73', '#ffc23d', '#4fc3dc', '#7fd45c', '#b48cff'][i % 5]}`, [{ transform: `translate(${x}px,-20px)`, opacity: 1 }, { transform: `translate(${x + dx}px,${HH * 0.75}px) rotate(${rnd(900)}deg)`, opacity: 1, offset: 0.85 }, { transform: `translate(${x + dx}px,${HH * 0.85}px) rotate(${rnd(900)}deg)`, opacity: 0 }], 1700 + rnd(900), rnd(350));
+  }
+}
+
+/* ---------- Ziehen und Tippen ---------- */
+let D = null;
+const at = e => {
+  const r = area($('grid')), x = Math.floor((e.clientX / Z - r.left) / cw), y = Math.floor((e.clientY / Z - r.top) / cell);
+  return x < 0 || y < 0 || x >= COLS || y >= ROWS ? -1 : y * COLS + x;
+};
+const G = $('grid');
+G.addEventListener('pointerdown', e => {
+  audio(); idle = 0; if (D) return;
+  const i = at(e); if (i < 0) return;
+  D = { id: e.pointerId, i, x: e.clientX, y: e.clientY, moved: false };
+  try { G.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
+});
+G.addEventListener('pointermove', e => {
+  if (!D || e.pointerId !== D.id) return;
+  const q = S.b[D.i], el = els[D.i]; if (!q || q.x || !el) return;
+  if (!D.moved && Math.hypot(e.clientX - D.x, e.clientY - D.y) < 8) return;
+  D.moved = true; el.classList.add('drag'); el.style.transition = 'none';
+  const r = area(G);
+  el.style.transform = `translate(${e.clientX / Z - r.left - cw / 2}px,${e.clientY / Z - r.top - cell / 2}px) scale(1.15)`;
+});
+G.addEventListener('pointerup', e => {
+  if (!D || e.pointerId !== D.id) return;
+  const d = D, q = S.b[d.i]; D = null; idle = 0;
+  if (d.moved) { const j = at(e); if (j < 0 || !move(d.i, j)) drawBoard(); return; }
+  sel = q ? d.i : -1;
+  if (q && q.g && produce(d.i)) return;
+  drawBoard(); drawInfo();
+});
+G.addEventListener('pointercancel', () => { D = null; drawBoard(); });
+function pair() {
+  const seen = {};
+  for (let i = 0; i < S.b.length; i++) { const q = S.b[i]; if (!q || q.x || q.g || q.l >= 8) continue; const k = q.c + q.l; if (seen[k] !== undefined) return [seen[k], i]; seen[k] = i; }
+  return null;
+}
+setInterval(() => {
+  if (quiet || document.hidden) return;
+  drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
+  if (view === 'board' && !D && ++idle % 6 === 0) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
+}, 1000);
+addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); });
+addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (ac) ac.suspend(); } else { if (ac) ac.resume(); if (S.intro) daily(); drawAll(); } });
+// Zurueck-Taste von Android: true = im Spiel behandelt, false = App verlassen
+window.onNativeBack = () => {
+  if (lines) { sayNext(); return true; }
+  if (!$('modal').hidden) { $('modal').hidden = true; return true; }
+  if (view === 'extra') { go(from); return true; }
+  if (view !== 'bay') { go('bay'); return true; }
+  return false;
+};
+function start() {
+  go('bay');
+  if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); }); else daily();
+}
+S = load(); start();
+
+// Zugriff fuer automatische Tests
+window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, move, serve, build, ready, pair, count, go, store, refresh, buy, swap, gain, packTimes, stashAt: i => { sel = i; stash(); }, take, daily, sellAt: i => { sel = i; sell(); }, set quiet(v) { quiet = v; } };
+})();
