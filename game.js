@@ -125,7 +125,7 @@ function serve(k) {
   coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; S.en += 2; snd(523, 659, 784); buzz(20);
   news.push(`+${o.co} Münzen, +2 Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
-  S.orders[k] = null; S.orders[k] = newOrderSafe(k); changed(); return true;
+  S.orders[k] = null; S.orders[k] = newOrderSafe(k); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
 }
 function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean); const o = newOrder(); S.orders = keep; return o; }
 function build() {
@@ -141,6 +141,7 @@ function build() {
   return true;
 }
 function changed() {
+  menu = false;
   placeWaiting(); discover(); store();
   if (news.length) { toast(news.join('\n')); news.length = 0; }
   if (!quiet) drawAll();
@@ -172,13 +173,13 @@ fit();
 const area = el => { const r = el.getBoundingClientRect(); return { left: r.left / Z, top: r.top / Z, width: r.width / Z, height: r.height / Z }; };
 function layout() {
   const v = $('board-view'); if (v.hidden) return;
-  const h = v.clientHeight - parseFloat(getComputedStyle(v).paddingTop) - $('brow').offsetHeight - 31 - 48;
+  const h = v.clientHeight - parseFloat(getComputedStyle(v).paddingTop) - $('brow').offsetHeight - 31;
   cell = cw = Math.floor(Math.min((Math.min(v.clientWidth, 440) - 11) / COLS, h / ROWS));
   const g = $('grid'); g.style.width = cw * COLS + 'px'; g.style.height = cell * ROWS + 'px';
   let s = ''; for (let i = 0; i < COLS * ROWS; i++) s += `<div class="cell" style="width:${cw}px;height:${cell}px;left:${i % COLS * cw}px;top:${(i / COLS | 0) * cell}px"><u></u></div>`;
   g.innerHTML = s; for (const k in els) delete els[k];
   $('brow').scrollLeft = rowX; hint();
-  drawBoard();
+  drawBoard(); drawInfo();
 }
 // Reihe mit Events und Kunden: mit dem Finger oder der Maus seitlich schieben. Der Pfeil zeigt, dass rechts ein Kunde bedient werden kann
 let rowX = 0, R = null, slid = false;
@@ -244,14 +245,20 @@ function drawOrders() {
       return `<div class="want ${count(c, l) >= used[key] ? 'ok' : ''}">${item(c, l)}</div>`; }).join('')}</div><div class="go">${ok ? 'Servieren' : PEOPLE[o.w].n.replace(/^(Bürgermeister|Kapitän|Kapitänin|Bauer|Gärtner|Tierpfleger|Ritter|Oma|Tante|Frau|Herr) /, '')}</div></button>`;
   }).join('');
 }
+// Kleine Knoepfe neben der angetippten Ware (oder Kiste), sonst ist nichts zu sehen
+let menu = false;
 function drawInfo() {
-  const q = S.b[sel]; let h;
-  const bagBtn = `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>`;
-  if (!q) h = `<div>${S.done < 3 ? 'Tippe auf Kaffeemaschine oder Backofen. Ziehe Gleiches aufeinander.' : 'Kombiniere Gleiches und serviere Bestellungen.'}</div>${bagBtn}`;
-  else if (q.x) h = `<div><b>Alte Kiste</b><br>Kombiniere direkt daneben${S.hammer ? ' oder nimm den Kistenöffner' : ', um sie zu öffnen'}.</div>${S.hammer ? `<button class="tl" data-act="hammer">${I.hammer}Öffnen (${S.hammer})</button>` : ''}`;
-  else if (q.g) h = `<div><b>${CHAINS[q.g].gen}</b><br>Antippen kostet 1 Energie und bringt neue Ware.</div>`;
-  else { const L = CHAINS[q.c].items; h = `<div><b>${L[q.l - 1][0]}</b> Stufe ${q.l}<br>${q.l < 8 ? 'Ergibt: ' + L[q.l][0] : 'Höchste Stufe'}</div>${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash">Lagern</button><button data-act="sell" aria-label="Verkaufen">${I.co.replace('<i>', '<i style="display:inline-block;width:16px;height:16px;vertical-align:-3px">')} +${price(q)}</button>`; }
-  $('info').innerHTML = h;
+  const q = S.b[sel], el = $('info'); let h = '';
+  if (menu && q && q.x) h = S.hammer ? `<button class="tl" data-act="hammer">${I.hammer}Öffnen (${S.hammer})</button>` : '';
+  else if (menu && q && !q.g) {
+    const n = CHAINS[q.c].items[q.l - 1][0];
+    h = `${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: ${n} eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash" aria-label="${n} lagern">Lagern</button>${S.bag.length ? `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>` : ''}<button class="tl" data-act="sell" aria-label="${n} verkaufen für ${price(q)} Münzen">Verkaufen ${I.co}${price(q)}</button>`;
+  }
+  el.hidden = !h; if (!h) return;
+  el.innerHTML = h;
+  const v = $('board-view'), a = area($('grid')), o = area(v), w = el.offsetWidth, x = a.left - o.left + (sel % COLS + 0.5) * cw - w / 2, y = a.top - o.top + (sel / COLS | 0) * cell;
+  el.style.left = Math.max(6, Math.min(v.clientWidth - w - 6, x)) + 'px';
+  el.style.top = (sel < COLS ? y + cell + 6 : y - el.offsetHeight - 6) + 'px';
 }
 function drawTask() {
   const ch = chapter(), num = S.done - CHAPTERS[ch].start, all = CHAPTERS[ch].len;
@@ -283,7 +290,7 @@ let from = 'board';
 const freebie = () => !!S.shop && !S.shop.got.includes(0);
 function go(v) {
   if (v === 'extra' && view !== 'extra') from = view;
-  const tab = v === 'extra' ? from : v; view = v; sel = -1; look = -1; $('extra-view').hidden = v !== 'extra'; $('bay-view').hidden = v !== 'bay'; $('board-view').hidden = v !== 'board';
+  const tab = v === 'extra' ? from : v; view = v; sel = -1; menu = false; look = -1; $('extra-view').hidden = v !== 'extra'; $('bay-view').hidden = v !== 'bay'; $('board-view').hidden = v !== 'board';
   $('nBay').classList.toggle('on', tab === 'bay'); $('nBoard').classList.toggle('on', tab === 'board');
   if (v === 'bay') drawBay(); else if (v === 'board') { drawOrders(); layout(); }
   drawAll();
@@ -631,6 +638,7 @@ G.addEventListener('pointermove', e => {
   if (!D || e.pointerId !== D.id) return;
   const q = S.b[D.i], el = els[D.i]; if (!q || q.x || !el) return;
   if (!D.moved && Math.hypot(e.clientX - D.x, e.clientY - D.y) < 8) return;
+  if (!D.moved && menu) { menu = false; drawInfo(); }
   D.moved = true; el.classList.add('drag'); el.style.transition = 'none';
   const r = area(G);
   el.style.transform = `translate(${e.clientX / Z - r.left - cw / 2}px,${e.clientY / Z - r.top - cell / 2}px) scale(1.15)`;
@@ -639,7 +647,7 @@ G.addEventListener('pointerup', e => {
   if (!D || e.pointerId !== D.id) return;
   const d = D, q = S.b[d.i]; D = null; idle = 0;
   if (d.moved) { const j = at(e); if (j < 0 || !move(d.i, j)) drawBoard(); return; }
-  sel = q ? d.i : -1;
+  menu = !!q && !q.g && !(menu && sel === d.i); sel = q && (menu || q.g) ? d.i : -1;
   if (q && q.g && produce(d.i)) return;
   drawBoard(); drawInfo();
 });
@@ -667,7 +675,7 @@ window.onNativeBack = () => {
 };
 function start() {
   go('bay');
-  if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); }); else daily();
+  if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
 }
 S = load(); start();
 

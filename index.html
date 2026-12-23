@@ -199,6 +199,13 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 #more{position:absolute;z-index:3;right:2px;top:calc(56px + var(--st) + 38px);width:31px;height:46px;border-radius:14px;background:linear-gradient(#7fd45c,#3f9f3c);color:#fff;font-size:34px;line-height:36px;font-weight:700;border:2px solid #fff;box-shadow:0 3px 0 #2a7030}#more[hidden]{display:none}
 /* Ohne Euro-Angebote: vier Event-Felder statt sechs, Belohnungen ohne VIP-Spalte */
 .ohne #tl{grid-template-columns:repeat(2,56px)}.ohne #brow #orders{grid-template-columns:repeat(3,minmax(94px,1fr))}.ohne .mr{grid-template-columns:1fr 1.6fr}.ohne .mh>span:last-child{background:none}
+/* Event-Felder groesser, Kunden gleich hoch */
+.ohne #tl{grid-template-columns:repeat(2,66px)}.ohne #brow #orders{grid-template-columns:repeat(3,minmax(88px,1fr))}#tl button{width:66px;height:71px}#tl i{width:42px;height:42px}#tl small{font-size:13.5px}
+.order{height:auto;min-height:127px}.order .who span{width:42px;height:42px}.want,.order .want{width:41px;height:41px}#more{top:calc(56px + var(--st) + 50px)}
+#bl button,#br button{width:66px;height:70px}#bl i,#br i{width:41px;height:41px}#bl small,#br small{font-size:13.5px}
+/* Knoepfe neben der angetippten Ware */
+#board-view{justify-content:space-evenly}
+#info{position:absolute;z-index:4;width:max-content;max-width:none;min-height:0;max-height:none;margin:0;padding:5px;gap:6px;border-radius:17px;box-shadow:0 4px 10px #3a122a88;font-size:14px;white-space:nowrap}#info button{display:flex;align-items:center;gap:3px;height:42px;border-radius:12px;box-shadow:none}#info i{width:18px;height:18px}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
 </style>
@@ -209,7 +216,7 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
   <main>
     <div id="bay-view"><div id="scene"></div><div id="deko"></div><div id="bl" class="evs"></div><div id="br" class="evs"></div><button id="gear" data-act="settings" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="#3d2a45" stroke-width="3" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><button id="look" data-act="look" hidden></button><div id="task"></div></div>
     <div id="extra-view" hidden></div>
-    <div id="board-view" hidden><div id="brow"><div id="tl" class="evs"></div><div id="orders"></div></div><button id="more" aria-label="Zum Kunden, der bedient werden kann" hidden>›</button><div id="mid"><div id="grid"></div></div><div id="info"></div></div>
+    <div id="board-view" hidden><div id="brow"><div id="tl" class="evs"></div><div id="orders"></div></div><button id="more" aria-label="Zum Kunden, der bedient werden kann" hidden>›</button><div id="mid"><div id="grid"></div></div><div id="info" hidden></div></div>
   </main>
   <nav><button data-act="bay" id="nBay">Bucht</button><button data-act="board" id="nBoard">Theke</button></nav>
 </div>
