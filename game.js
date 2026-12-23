@@ -9,6 +9,7 @@ document.body.classList.toggle('ohne', !KAUF);
 const COLS = 7, ROWS = 9, MAXE = 100, REGEN = 60000, KEY = 'moewenbucht1';
 const rnd = n => Math.random() * n | 0;
 const I = {
+  lock: '<i><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#4b3350" stroke-width="3"/><rect x="4" y="10.500" width="16" height="11.500" rx="3" fill="#ffc94d" stroke="#4b3350" stroke-width="1.8"/><circle cx="12" cy="16" r="2" fill="#4b3350"/></svg></i>',
   en: '<i><svg viewBox="0 0 24 24"><path d="M14 2L4 14h7l-2 8 11-13h-7z" fill="#ffb400" stroke="#4b3350" stroke-width="1.8" stroke-linejoin="round"/></svg></i>',
   co: '<i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffc94d" stroke="#4b3350" stroke-width="1.8"/><path d="M12 7v10" stroke="#a8740c" stroke-width="3" stroke-linecap="round"/></svg></i>',
   st: '<i><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.400 4.700 1.700 7.200L12 17.600 5.700 21.500l1.700-7.200L2 9.600 9 9z" fill="#ff7a5c" stroke="#4b3350" stroke-width="1.800" stroke-linejoin="round"/></svg></i>',
@@ -110,10 +111,13 @@ function freeNear(i) {
   return best;
 }
 function placeWaiting() { while (S.wait.length) { const j = freeNear(31); if (j < 0) return; S.b[j] = { g: S.wait.shift() }; popped.add(j); } }
+// Bessere Maschinen erst nach Baufortschritt: x2 mit dem Hotel (Level 16), x4 mit dem Schwimmbad (Level 41)
+const FREE2 = CHAPTERS[1].start, FREE4 = CHAPTERS[3].start;
+const cap = () => S.done >= FREE4 ? 4 : S.done >= FREE2 ? 2 : 1, mult = () => Math.min(S.mult, cap());
 function produce(i) {
   // x2 kostet 2 Energie und bringt gleich Stufe 2, x4 kostet 4 und bringt Stufe 3: so viel wie 2 oder 4 einzelne Waren.
   // Reicht die Energie nicht, gilt die naechstkleinere Einstellung. Die gesparten Schritte zaehlen fuer die Tagesaufgaben
-  const g = S.b[i].g, j = freeNear(i); let m = S.mult;
+  const g = S.b[i].g, j = freeNear(i); let m = mult();
   if (j < 0) { toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
   tick(); while (m > 1 && S.en < m) m /= 2;
   if (!useEnergy(m)) { noEnergy(); return false; }
@@ -156,6 +160,7 @@ function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
   S.co -= t.cost; S.done++; S.en += 20; refreshCards(); S.cards.pend++;
+  if (S.done === FREE2 || S.done === FREE4) news.push(`Neu auf der Theke: ×${cap()}`);
   if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
   if (!quiet) setTimeout(() => talk(t.d, () => {
@@ -308,7 +313,7 @@ function drawAll() {
   if (view === 'board') { drawOrders(); hint(); drawBoard(); drawInfo(); } else if (view === 'extra') drawExtra(); else drawTask();
   const t = TASKS[S.done];
   $('ge').classList.toggle('dot', freebie());
-  $('mul').hidden = view !== 'board'; $('mul').className = S.mult > 1 ? 'an' : ''; $('mul').innerHTML = `${I.en}×${S.mult}`; $('mul').setAttribute('aria-label', `Energie pro Tippen: ${S.mult}, die Ware kommt mit Stufe ${Math.log2(S.mult) + 1}`);
+  $('mul').hidden = view !== 'board'; $('mul').className = mult() > 1 ? 'an' : cap() < 2 ? 'zu' : ''; $('mul').innerHTML = cap() < 2 ? `${I.lock}×2` : `${I.en}×${mult()}`; $('mul').setAttribute('aria-label', cap() < 2 ? `×2 gibt es ab Level ${FREE2 + 1}` : `Energie pro Tippen: ${mult()}, die Ware kommt mit Stufe ${Math.log2(mult()) + 1}`);
   $('nBay').classList.toggle('dot', view !== 'bay' && ((!!t && S.co >= t.cost) || cardDot()));
   $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
 }
@@ -655,7 +660,7 @@ function act(a) {
   if (a === 'bay' || a === 'board' || a === 'extra') { $('modal').hidden = true; if (view !== a) { snd(500); go(a); } }
   else if (a === 'build') build();
   else if (a === 'sell') sell();
-  else if (a === 'mul') { S.mult = S.mult === 1 ? 2 : S.mult === 2 ? 4 : 1; snd(440 + S.mult * 60); buzz(10); store(); drawAll(); }
+  else if (a === 'mul') { const m = mult(); if (m === cap() && m < 4) toast(`×${m * 2} gibt es ab Level ${(m === 1 ? FREE2 : FREE4) + 1}.`); S.mult = m < cap() ? m * 2 : 1; snd(440 + S.mult * 60); buzz(10); store(); drawAll(); }
   else if (a === 'stash') stash();
   else if (a === 'bag') openBag();
   else if (a.startsWith('goods-')) { const [, c, l] = a.split('-'); snd(500); openGoods(c, +l); }
