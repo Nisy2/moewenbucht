@@ -26,7 +26,7 @@ function fresh() {
     if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
-  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0,
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1,
     orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 8 }, { w: 'gast2', i: [['backen', 2]], co: 8 }, { w: 'gast1', i: [['kaffee', 3]], co: 10 }] };
 }
 function load() {
@@ -111,11 +111,16 @@ function freeNear(i) {
 }
 function placeWaiting() { while (S.wait.length) { const j = freeNear(31); if (j < 0) return; S.b[j] = { g: S.wait.shift() }; popped.add(j); } }
 function produce(i) {
-  const g = S.b[i].g, j = freeNear(i);
-  if (j < 0) { toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
-  if (!useEnergy()) { noEnergy(); return false; }
-  S.b[j] = { c: g, l: Math.random() < 0.25 ? 2 : 1 };
-  flyFrom[j] = i; snd(440); note('tap', 1); changed(); return true;
+  // Pro Tippen 1, 2 oder 4 Waren fuer je 1 Energie. Reichen Platz oder Energie nicht, kommen so viele wie moeglich
+  const g = S.b[i].g, tune = [];
+  for (let k = 0; k < S.mult; k++) {
+    const j = freeNear(i);
+    if (j < 0) { if (k) break; toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
+    if (!useEnergy()) { if (k) break; noEnergy(); return false; }
+    S.b[j] = { c: g, l: Math.random() < 0.25 ? 2 : 1 };
+    flyFrom[j] = i; tune.push(440 + k * 70); note('tap', 1);
+  }
+  snd(...tune); changed(); return true;
 }
 function move(a, b) {
   const A = S.b[a], B = S.b[b];
@@ -300,6 +305,7 @@ function drawAll() {
   if (view === 'board') { drawOrders(); hint(); drawBoard(); drawInfo(); } else if (view === 'extra') drawExtra(); else drawTask();
   const t = TASKS[S.done];
   $('ge').classList.toggle('dot', freebie());
+  $('mul').hidden = view !== 'board'; $('mul').className = S.mult > 1 ? 'an' : ''; $('mul').innerHTML = `${I.en}×${S.mult}`; $('mul').setAttribute('aria-label', `Waren pro Tippen: ${S.mult}`);
   $('nBay').classList.toggle('dot', view !== 'bay' && ((!!t && S.co >= t.cost) || cardDot()));
   $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
 }
@@ -646,6 +652,7 @@ function act(a) {
   if (a === 'bay' || a === 'board' || a === 'extra') { $('modal').hidden = true; if (view !== a) { snd(500); go(a); } }
   else if (a === 'build') build();
   else if (a === 'sell') sell();
+  else if (a === 'mul') { S.mult = S.mult === 1 ? 2 : S.mult === 2 ? 4 : 1; snd(440 + S.mult * 60); buzz(10); store(); drawAll(); }
   else if (a === 'stash') stash();
   else if (a === 'bag') openBag();
   else if (a.startsWith('goods-')) { const [, c, l] = a.split('-'); snd(500); openGoods(c, +l); }

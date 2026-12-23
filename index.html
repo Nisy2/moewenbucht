@@ -219,6 +219,8 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 .cgift small{font-size:12.5px;font-weight:700;color:#80505a}.cgift b{font-size:16px;white-space:nowrap}.cgift i{display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:1px}.cgift>span{font-weight:700;font-size:13px;color:#3f7f3c}
 .cgift .prog{position:relative;width:100%;height:18px;margin:0}.cgift .prog i{display:block;width:auto;height:100%;margin:0}.cgift .prog em{position:absolute;inset:0;font-style:normal;font-size:12px;font-weight:700;line-height:18px;text-align:center}
 .cgift .btn{width:100%;min-height:36px;padding:3px 6px;font-size:15px;margin:0}
+/* Waren pro Tippen: x1, x2, x4 */
+#mul{flex:0 0 82px;display:flex;align-items:center;justify-content:center;gap:2px;font-size:20px;color:var(--ink);background:linear-gradient(#fffaf0,#ffdfae);box-shadow:inset 0 2px 0 #fff,0 3px 0 #6d3526}#mul i{width:22px;height:22px}#mul.an{background:linear-gradient(#a6e884,#5cbb50);box-shadow:inset 0 2px 0 #dcffc4,0 3px 0 #2a7030}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
 </style>
@@ -231,7 +233,7 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
     <div id="extra-view" hidden></div>
     <div id="board-view" hidden><div id="brow"><div id="tl" class="evs"></div><div id="orders"></div></div><button id="more" aria-label="Zum Kunden, der bedient werden kann" hidden>›</button><div id="mid"><div id="grid"></div></div><div id="info" hidden></div></div>
   </main>
-  <nav><button data-act="bay" id="nBay">Bucht</button><button data-act="board" id="nBoard">Theke</button></nav>
+  <nav><button data-act="bay" id="nBay">Bucht</button><button data-act="mul" id="mul" hidden></button><button data-act="board" id="nBoard">Theke</button></nav>
 </div>
 <div id="modal" hidden></div>
 <button id="dlg" hidden></button>
