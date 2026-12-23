@@ -200,14 +200,13 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 /* Ohne Euro-Angebote: vier Event-Felder statt sechs, Belohnungen ohne VIP-Spalte */
 .ohne #tl{grid-template-columns:repeat(2,56px)}.ohne #brow #orders{grid-template-columns:repeat(3,minmax(94px,1fr))}.ohne .mr{grid-template-columns:1fr 1.6fr}.ohne .mh>span:last-child{background:none}
 /* Event-Felder groesser, Kunden gleich hoch */
-.ohne #tl{grid-template-columns:repeat(2,66px)}.ohne #brow #orders{grid-template-columns:repeat(3,minmax(88px,1fr))}#tl button{width:66px;height:71px}#tl i{width:42px;height:42px}#tl small{font-size:13.5px}
+.ohne #tl{grid-template-columns:66px}.ohne #brow #orders{grid-template-columns:repeat(3,minmax(98px,1fr))}#tl button{width:66px;height:71px}#tl i{width:42px;height:42px}#tl small{font-size:13.5px}
 .order{height:auto;min-height:127px}.order .who span{width:42px;height:42px}.want,.order .want{width:41px;height:41px}#more{top:calc(56px + var(--st) + 50px)}
 #bl button,#br button{width:66px;height:70px}#bl i,#br i{width:41px;height:41px}#bl small,#br small{font-size:13.5px}
 /* Knoepfe neben der angetippten Ware */
 #board-view{justify-content:space-evenly}
 #info{position:absolute;z-index:4;width:max-content;max-width:none;min-height:0;max-height:none;margin:0;padding:5px;gap:6px;border-radius:17px;box-shadow:0 4px 10px #3a122a88;font-size:14px;white-space:nowrap}#info button{display:flex;align-items:center;gap:3px;height:42px;border-radius:12px;box-shadow:none}#info i{width:18px;height:18px}
-/* Kleines i: zeigt, was eine Maschine alles herstellt */
-#info.mini{padding:0;border:0;background:none;box-shadow:none}#info.mini button:before{content:"";position:absolute;inset:-4px}#info.mini button,#info .goods-i{width:34px;padding:0;justify-content:center;font-size:20px;font-weight:800;color:#fff;background:linear-gradient(#4fb8dc,#1f7fa8)}#info.mini button{height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 5px #3a122a88}#info .goods-i{width:42px}
+.want[data-act]:active{transform:scale(.93)}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
 </style>

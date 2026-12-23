@@ -222,8 +222,8 @@ function drawBoard() {
 }
 // Jedes Event und jedes Angebot hat ein eigenes Feld mit Resttagen und ein eigenes Fenster
 const GIFT = { t: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#ff7a6b" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>', k: '<i><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><rect x="3" y="7" width="18" height="5" rx="1.8" fill="#5cb8e0" stroke="#4b3350" stroke-width="1.7"/><path d="M12 7v14" stroke="#fff2a8" stroke-width="3"/><path d="M12 7C9 1 4 4 7 7zM12 7c3-6 8-3 5 0z" fill="#ffd45a" stroke="#4b3350" stroke-width="1.5" stroke-linejoin="round"/></svg></i>' };
-const SIDES = KAUF ? { tl: ['day', 'week', 'month', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop'], br: ['t', 'k', 'w', 'vip'] }
-  : { tl: ['day', 'week', 'month', 'shop'], bl: ['day', 'week', 'month'], br: ['shop'] };
+const SIDES = KAUF ? { tl: ['day', 'week', 'k', 'w', 'vip'], bl: ['day', 'week', 'month', 'shop'], br: ['t', 'k', 'w', 'vip'] }
+  : { tl: ['day', 'week'], bl: ['day', 'week', 'month'], br: ['shop'] };
 const weekDays = () => 7 - (new Date().getDay() + 6) % 7;
 function drawTiles(...ids) {
   if (!S.packs || !S.packs.w || !S.mon || !S.ev || !S.daily || !S.daily.j[0].g) return;
@@ -242,7 +242,7 @@ function drawOrders() {
     const ok = ready(o), used = {};
     return `<button class="order ${ok ? 'ready' : ''}" data-act="serve-${k}" aria-label="Bestellung von ${PEOPLE[o.w].n}"><div class="who"><span>${face(o.w, ok ? 'froh' : '')}</span><div class="pay"><b>${I.co}${o.co}</b><b>${tokI()}${tokFor(o)}</b></div></div><div class="wants">${o.i.map(([c, l]) => {
       const key = c + l; used[key] = (used[key] || 0) + 1;
-      return `<div class="want ${count(c, l) >= used[key] ? 'ok' : ''}">${item(c, l)}</div>`; }).join('')}</div><div class="go">${ok ? 'Servieren' : PEOPLE[o.w].n.replace(/^(Bürgermeister|Kapitän|Kapitänin|Bauer|Gärtner|Tierpfleger|Ritter|Oma|Tante|Frau|Herr) /, '')}</div></button>`;
+      return `<div class="want ${count(c, l) >= used[key] ? 'ok' : ''}"${ok ? '' : ` data-act="goods-${c}-${l}"`}>${item(c, l)}</div>`; }).join('')}</div><div class="go">${ok ? 'Servieren' : PEOPLE[o.w].n.replace(/^(Bürgermeister|Kapitän|Kapitänin|Bauer|Gärtner|Tierpfleger|Ritter|Oma|Tante|Frau|Herr) /, '')}</div></button>`;
   }).join('');
 }
 // Kleine Knoepfe neben der angetippten Ware (oder Kiste), sonst ist nichts zu sehen
@@ -250,17 +250,13 @@ let menu = false;
 function drawInfo() {
   const q = S.b[sel], el = $('info'); let h = '';
   if (menu && q && q.x) h = S.hammer ? `<button class="tl" data-act="hammer">${I.hammer}Öffnen (${S.hammer})</button>` : '';
-  else if (q && q.g) h = `<button data-act="goods" aria-label="Waren von ${CHAINS[q.g].gen} ansehen">i</button>`;
-  else if (menu && q) {
+  else if (menu && q && !q.g) {
     const n = CHAINS[q.c].items[q.l - 1][0];
-    h = `<button class="goods-i" data-act="goods" aria-label="Alle Waren von ${CHAINS[q.c].gen} ansehen">i</button>${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: ${n} eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash" aria-label="${n} lagern">Lagern</button>${S.bag.length ? `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>` : ''}<button class="tl" data-act="sell" aria-label="${n} verkaufen für ${price(q)} Münzen">Verkaufen ${I.co}${price(q)}</button>`;
+    h = `${S.joker && q.l < 8 ? `<button class="tl" data-act="joker" aria-label="Joker benutzen: ${n} eine Stufe höher">${I.joker}${S.joker}</button>` : ''}<button data-act="stash" aria-label="${n} lagern">Lagern</button>${S.bag.length ? `<button data-act="bag">Lager ${S.bag.length}/${S.slots}</button>` : ''}<button class="tl" data-act="sell" aria-label="${n} verkaufen für ${price(q)} Münzen">Verkaufen ${I.co}${price(q)}</button>`;
   }
   el.hidden = !h; if (!h) return;
-  el.innerHTML = h; el.classList.toggle('mini', !!q.g);
+  el.innerHTML = h;
   const v = $('board-view'), a = area($('grid')), o = area(v), w = el.offsetWidth, x = a.left - o.left + (sel % COLS + 0.5) * cw - w / 2, y = a.top - o.top + (sel / COLS | 0) * cell;
-  if (q.g) { // kleines i oben rechts an der Maschine
-    el.style.left = Math.min(v.clientWidth - w, x + cw / 2 - 3) + 'px'; el.style.top = y - w / 2 + 3 + 'px'; return;
-  }
   el.style.left = Math.max(6, Math.min(v.clientWidth - w - 6, x)) + 'px';
   el.style.top = (sel < COLS ? y + cell + 6 : y - el.offsetHeight - 6) + 'px';
 }
@@ -541,10 +537,10 @@ function shopView() {
   const deal = (act, pic, name, cost, off) => `<button class="deal ${off ? 'no' : ''}" data-act="${act}"><div class="pic">${pic}</div>${name}<u>${cost}</u></button>`;
   return `<div class="sec" id="sec-shop"><h2>Juwelenladen</h2><p>Hier bezahlst du mit Juwelen aus dem Spiel. Jeden Tag neu.</p><div class="deals">${S.shop.o.map((o, i) => { const g = S.shop.got.includes(i); return deal('deal-' + i, o.it ? item(...o.it) : I[Object.keys(o.r)[0]], o.it ? CHAINS[o.it[0]].items[o.it[1] - 1][0] : words(o.r), g ? 'Abgeholt' : o.p ? I.gem + o.p : 'Gratis', g || S.gem < o.p); }).join('')}${S.slots < 10 ? deal('deal-9', crate, '+1 Lagerplatz', I.gem + 15, S.gem < 15) : ''}</div></div>`;
 }
-// Alle Waren einer Maschine, noch unbekannte als Schatten. mark = gerade angetippte Stufe
+// Sammlung zu einer bestellten Ware: alles aus derselben Maschine, noch unbekannte Waren als Schatten. mark = bestellte Stufe
 function openGoods(c, mark) {
-  const L = CHAINS[c].items, has = i => S.album[c + (i + 1)], n = L.filter((_, i) => has(i)).length;
-  box(CHAINS[c].gen, `${n} von ${L.length} entdeckt. Ziehe zwei gleiche Waren aufeinander, dann entsteht die nächste.`, [['close', 'Schließen']]);
+  const L = CHAINS[c].items, has = i => S.album[c + (i + 1)] || mark === i + 1;
+  box(CHAINS[c].gen, `Bestellt: <b>${L[mark - 1][0]}</b>. Ziehe zwei gleiche Waren aufeinander, dann entsteht die nächste.`, [['close', 'Schließen']]);
   $('modal').querySelector('p').insertAdjacentHTML('afterend', `<div class="goods">${L.map((x, i) => `<div class="${has(i) ? '' : 'un'}${mark === i + 1 ? ' now' : ''}"><span>${item(c, i + 1)}</span><small>${has(i) ? x[0] : '?'}</small></div>`).join('')}</div>`);
 }
 // Zeigt immer nur das eine Event, das angetippt wurde
@@ -575,7 +571,7 @@ function act(a) {
   else if (a === 'sell') sell();
   else if (a === 'stash') stash();
   else if (a === 'bag') openBag();
-  else if (a === 'goods') { const q = S.b[sel]; if (q) openGoods(q.g || q.c, q.l); }
+  else if (a.startsWith('goods-')) { const [, c, l] = a.split('-'); snd(500); openGoods(c, +l); }
   else if (a.startsWith('take-')) take(+a.slice(5));
   else if (a.startsWith('deal-')) buy(+a.slice(5));
   else if (a === 'month') openEv('month');
@@ -593,7 +589,7 @@ function act(a) {
   else if (a === 'sound') { S.sound = !S.sound; store(); settings(); }
   else if (a === 'reset') box('Wirklich neu beginnen?', 'Dein ganzer Fortschritt wird gelöscht.', [['close', 'Nein, behalten'], ['wipe', 'Ja, alles löschen']]);
   else if (a === 'wipe') { S = fresh(); store(); $('modal').hidden = true; start(); }
-  else if (a.startsWith('serve-')) { if (!serve(+a.slice(6))) { const o = S.orders[+a.slice(6)]; toast('Gesucht: ' + o.i.map(([c, l]) => CHAINS[c].items[l - 1][0]).join(' und ')); } }
+  else if (a.startsWith('serve-')) { if (!serve(+a.slice(6))) { const o = S.orders[+a.slice(6)], q = o.i.find(([c, l]) => !count(c, l)) || o.i[0]; openGoods(...q); } }
 }
 $('more').addEventListener('click', () => $('brow').scrollTo({ left: 9999, behavior: 'smooth' }));
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
