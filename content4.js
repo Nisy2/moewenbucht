@@ -307,6 +307,8 @@ C.TASKS.forEach(t => { delete t.unlock; });
   [100, 'winter', 'thea', 'Und für die kalten Tage bekommst du meinen Wintersack, Kind.'],
   [160, 'pirat', 'fiete', 'Schau, was ich gefunden habe: eine alte Seemannskiste! Die gehört auf deine Theke.']
 ].forEach(([lv, c, w, t]) => { const q = C.TASKS[lv - 1]; q.unlock = c; q.d.push([w, t]); });
+// Preise fuers Bauen: am Anfang doppelt, spaeter weniger Aufschlag, weil die Bestellungen dort schon schwer sind
+C.TASKS.forEach((t, i) => { t.cost = Math.round(t.cost * (i < 5 ? 2 : i < 10 ? 1.7 : i < 29 ? 1.5 : i < 44 ? 1.4 : 1.3) / 10) * 10; });
 C.EVENTS.push(
   { c: 'winter', n: 'Winterzauber', d: 'Oma Frieda verteilt Kakao an alle.' },
   { c: 'pirat', n: 'Piratenwoche', d: 'Rosa sucht die beste Mannschaft der Küste.' }
