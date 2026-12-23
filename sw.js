@@ -1,6 +1,6 @@
 // Legt das ganze Spiel auf dem Handy ab, damit es ohne Internet startet. Neue Version = neuer Name = neuer Download
-const NAME = 'moewenbucht-f84531cd77', FILES = ["./", "content.js", "content2.js", "content3.js", "content4.js", "game.js", "manifest.webmanifest", "symbol-180.png", "symbol-192.png", "symbol-512.png"];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f + '?v=f84531cd77', { cache: 'reload' }))))); });
+const NAME = 'moewenbucht-8c08f78bc9', FILES = ["./", "content.js", "content2.js", "content3.js", "content4.js", "game.js", "manifest.webmanifest", "symbol-180.png", "symbol-192.png", "symbol-512.png"];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f + '?v=8c08f78bc9', { cache: 'reload' }))))); });
 // Laeuft noch eine alte Version, wird sie nach dem Aktualisieren einmal neu geladen
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(n => n.startsWith(NAME.split('-')[0] + '-') && n !== NAME);
