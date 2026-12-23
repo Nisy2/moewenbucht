@@ -28,7 +28,7 @@ function fresh() {
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
   return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1,
-    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 8 }, { w: 'gast2', i: [['backen', 2]], co: 8 }, { w: 'gast1', i: [['kaffee', 3]], co: 10 }] };
+    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
 }
 function load() {
   try {
@@ -87,20 +87,27 @@ function ready(o) {
 }
 function chapter() { let k = 0; CHAPTERS.forEach((q, i) => { if (S.done >= q.start) k = i; }); return k; }
 // Wuensche der Gaeste steigen langsam mit dem Bau: [ab so vielen Bauten, Stufe]
-const TOP = [[0, 4], [5, 5], [11, 6], [29, 7], [44, 8]], LOW = [[0, 2], [11, 3], [29, 4], [59, 5]];
+const TOP = [[0, 2], [3, 3], [9, 4], [17, 5], [29, 6], [44, 7], [64, 8]], LOW = [[0, 2], [17, 3], [44, 4], [84, 5]];
+// Leichte Wuensche zahlen am Anfang etwas mehr, damit das Bauen nicht zaeh wird: Grundbetrag und Faktor
+const BASE = [[0, 8], [29, 6], [44, 4]], PAY = [[0, 1.5], [29, 1.3], [44, 1]];
 const stage = T => T.reduce((v, q) => S.done >= q[0] ? q[1] : v, 1);
+// Jede Ware wird nur von einem Gast gewuenscht, moeglichst auch jede Maschine nur einmal. null = nichts Neues mehr frei
 function newOrder() {
-  const top = stage(TOP), low = stage(LOW);
+  const top = stage(TOP), low = stage(LOW), taken = new Set(), chains = new Set();
+  S.orders.forEach(o => o.i.forEach(q => { taken.add(q.join()); chains.add(q[0]); }));
   const busy = S.orders.map(o => o.w), people = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0) && !busy.includes(k));
-  const items = [], n = S.done >= 2 && Math.random() < 0.45 ? 2 : 1;
+  const items = [], n = S.done >= 5 && Math.random() < 0.45 ? 2 : 1;
+  const list = (gens, i) => { const L = []; gens.forEach(c => { for (let l = Math.max(2, low - i); l <= Math.max(2, top - i); l++) if (!taken.has(c + ',' + l)) L.push([c, l]); }); return L; };
   for (let i = 0; i < n; i++) {
     // meist die neueren Waren, damit die Theke nicht ueberlaeuft
-    const pool = Math.random() < 0.8 ? S.gens.slice(-5) : S.gens;
-    let c = pool[rnd(pool.length)];
-    if (i === 0 && S.gens.length > 2 && Math.random() < 0.25) c = S.gens[S.gens.length - 1];
-    items.push([c, Math.max(2, low + rnd(top - low + 1) - i)]);
+    let L = i === 0 && S.gens.length > 2 && Math.random() < 0.25 ? list(S.gens.slice(-1), i) : Math.random() < 0.8 ? list(S.gens.slice(-5), i) : [];
+    if (!L.some(q => !chains.has(q[0]))) L = list(S.gens, i);
+    const other = L.filter(q => !chains.has(q[0])); if (other.length) L = other;
+    if (!L.length) break;
+    const q = L[rnd(L.length)]; items.push(q); taken.add(q.join()); chains.add(q[0]);
   }
-  return { w: people[rnd(people.length)], i: items, co: Math.round((4 + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
+  if (!items.length || !people.length) return null;
+  return { w: people[rnd(people.length)], i: items, co: Math.round((stage(BASE) + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * stage(PAY) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
 }
 function tick() {
   const now = Date.now();
@@ -155,20 +162,23 @@ function sell() {
 function serve(k) {
   const o = S.orders[k]; if (!o || !ready(o)) return false;
   o.i.forEach(([c, l]) => { const j = S.b.findIndex(q => q && !q.x && !q.g && q.c === c && q.l === l); S.b[j] = null; if (sel === j) sel = -1; });
-  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; S.en += 2; snd(523, 659, 784); buzz(20);
-  news.push(`+${o.co} Münzen, +2 Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
+  coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co / 2); S.served++; const en = o.i.reduce((s, q) => s + Math.pow(2, q[1] - 1), 0) > 4 ? 2 : 1; S.en += en; snd(523, 659, 784); buzz(20);
+  news.push(`+${o.co} Münzen, +${en} Energie`); note('serve', 1); note('earn', o.co); eventPoints(o);
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.en += 25; S.gem += 3; news.push('Bonus fürs Bedienen: +25 Energie, +3 Juwelen'); }
-  S.orders[k] = null; S.orders[k] = newOrderSafe(k); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
+  S.orders.splice(k, 1); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
 }
-// Es warten GUESTS Gaeste gleichzeitig, aeltere Spielstaende mit 3 Gaesten werden aufgefuellt
-const GUESTS = 5;
-// Aeltere Spielstaende: zu schwere Wuensche tauschen, aber nur, wenn noch nichts Passendes auf der Theke liegt
+// Aeltere Spielstaende: doppelte und zu schwere Wuensche gehen, ausser es liegt schon fast Passendes auf der Theke
 function easeOrders() {
-  const top = stage(TOP), near = ([c, l]) => l <= top || S.b.some(q => q && !q.x && !q.g && q.c === c && q.l >= l - 1);
-  S.orders = S.orders.filter(o => o.i.every(near));
+  const top = stage(TOP), seen = new Set(), near = ([c, l]) => l <= top || S.b.some(q => q && !q.x && !q.g && q.c === c && q.l >= l - 1);
+  S.orders = S.orders.filter(o => { if (!o.i.every(near) || o.i.some(q => seen.has(q.join()))) return false; o.i.forEach(q => seen.add(q.join())); return true; });
 }
-function fillOrders() { const all = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0)).length; while (S.orders.length < Math.min(GUESTS, all)) S.orders.push(newOrder()); }
-function newOrderSafe(k) { const keep = S.orders; S.orders = keep.filter(Boolean); const o = newOrder(); S.orders = keep; return o; }
+// Gaeste kommen in Gruppen von 1 bis 5. Erst wenn alle bedient sind, kommt die naechste Gruppe
+function fillOrders() {
+  if (S.orders.length) return;
+  const n = [1, 1, 2, 2, 3, 3, 3, 4, 4, 5][rnd(10)];
+  while (S.orders.length < n) { const o = newOrder(); if (!o) break; S.orders.push(o); }
+  rowX = 0; $('brow').scrollLeft = 0;
+}
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
   S.co -= t.cost; S.done++; S.en += 20; refreshCards(); S.cards.pend++;
@@ -563,7 +573,7 @@ const DAYSTEPS = [[3, { en: 20 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, 
 const DAYNAMES = ['Sonntagsfest', 'Montagsfrühstück', 'Dienstagsmarkt', 'Mittwochspicknick', 'Donnerstagsgrillen', 'Freitagsparty', 'Samstagsausflug'];
 function newDay() {
   const g = S.gens.slice(-5), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
-  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 20 && JOBS[i].l >= 5) && !(S.done < 30 && JOBS[i].l >= 6) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
+  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 17 && JOBS[i].l >= 5) && !(S.done < 29 && JOBS[i].l >= 6) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
   while (pick.length < 10) pick.push(pool.splice(rnd(pool.length), 1)[0]);
   return { day: today(), got: 0, j: pick.sort((a, b) => a - b).map(i => {
     const J = JOBS[i], c = J.c && (J.c === 'A' ? A : B), g = J.k === 'earn' ? Math.round(J.n * (1 + Math.max(0, chapter() - 1) * 0.3) / 10) * 10 : J.n;
