@@ -295,15 +295,15 @@ addStory([
    ['Willkommensschild', [[ST, 'Er ist gelandet! In ihm liegt eine Spieldose und ein Brief.'], [T, '„Wenn ihr das hört, dann habt ihr nie aufgehört, neugierig zu sein. Euer Emil.“']]],
    ['Das Sternenfest', [[T, 'Vom kaputten Dach bis zu den Sternen. Jule, du hast uns allen ein Zuhause gebaut.'], [J, 'Wir haben das zusammen gebaut. Jeder von uns.'], [M, 'Schlagzeile: „Zweihundert Schritte ins Glück!“'], [J, 'Und du da draußen: Danke, dass du die ganze Reise dabei warst!']]]]
 ], (k, i) => 600 + k * 70 + i * 15, {});
-// Neue Maschinen: ab Level 15 alle 10 Level (Bau 14 fertig = Level 15), die letzten beiden passend zu Winterdorf und Pirateninsel
+// Neue Maschinen: ab Level 20 alle 10 Level (Bau 19 fertig = Level 20), die letzten beiden passend zu Winterdorf und Pirateninsel
 C.TASKS.forEach(t => { delete t.unlock; });
-[[14, 'garten', 'fiete', 'Hier, Theas alte Gießkanne! Damit wachsen Blumen für die Gäste.'],
-  [24, 'meer', 'fiete', 'Und nimm meinen Strandeimer. Am Strand findest du die schönsten Sachen!'],
-  [34, 'eis', 'thea', 'Übrigens: Die Eismaschine von 1962 ist repariert. Sie läuft wie am ersten Tag!'],
-  [44, 'kunst', 'nele', 'Ich schenke dir meinen Malkasten. Jetzt wird es bunt auf der Theke!'],
-  [54, 'pool', 'lina', 'Hier, meine Badetasche! Damit kannst du die Badegäste versorgen.'],
-  [64, 'laden', 'fiete', 'Und hier ist deine Marktkiste, wie versprochen!'],
-  [74, 'hof', 'hinnerk', 'Nimm dir einen kleinen Stall mit an die Theke!'],
+[[19, 'garten', 'fiete', 'Hier, Theas alte Gießkanne! Damit wachsen Blumen für die Gäste.'],
+  [29, 'meer', 'fiete', 'Und nimm meinen Strandeimer. Am Strand findest du die schönsten Sachen!'],
+  [39, 'eis', 'thea', 'Übrigens: Die Eismaschine von 1962 ist repariert. Sie läuft wie am ersten Tag!'],
+  [59, 'kunst', 'nele', 'Ich schenke dir meinen Malkasten. Jetzt wird es bunt auf der Theke!'],
+  [49, 'pool', 'lina', 'Hier, meine Badetasche! Damit kannst du die Badegäste versorgen.'],
+  [69, 'laden', 'fiete', 'Und hier ist deine Marktkiste, wie versprochen!'],
+  [79, 'hof', 'hinnerk', 'Nimm dir einen kleinen Stall mit an die Theke!'],
   [100, 'winter', 'thea', 'Und für die kalten Tage bekommst du meinen Wintersack, Kind.'],
   [160, 'pirat', 'fiete', 'Schau, was ich gefunden habe: eine alte Seemannskiste! Die gehört auf deine Theke.']
 ].forEach(([lv, c, w, t]) => { const q = C.TASKS[lv - 1]; q.unlock = c; q.d.push([w, t]); });

@@ -27,7 +27,7 @@ function fresh() {
     if (y < 2 || y > 6 || x === 0 || x === 6) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
   b[at(2, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(4, 5)] = { c: 'backen', l: 1 };
-  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 2,
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 3,
     orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
 }
 function load() {
@@ -174,10 +174,11 @@ function easeOrders() {
 }
 // Einmalig: Maschinen, die nach der neuen Einteilung noch nicht dran sind, gehen zurueck. Ihre Waren werden in Muenzen ausgezahlt
 function easeGens() {
-  if (S.m10 === 2) return; S.m10 = 2;
+  if (S.m10 === 3) return; S.m10 = 3;
   const due = ['kaffee', 'backen', ...TASKS.slice(0, S.done).map(t => t.unlock).filter(Boolean)], gone = c => !due.includes(c), old = S.gens.filter(gone);
+  due.forEach(c => { if (!S.gens.includes(c)) { S.gens.push(c); S.wait.push(c); } });
   if (!old.length) return;
-  try { localStorage.setItem(KEY + '-alt2', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
+  try { localStorage.setItem(KEY + '-alt3', localStorage.getItem(KEY)); } catch (e) { /* kein Platz fuer die Sicherung */ }
   let co = 0; const pay = q => { co += Math.round(Math.pow(2, q.l - 1) * 1.3); return null; };
   S.b = S.b.map(q => !q ? q : q.g ? (gone(q.g) ? null : q) : gone(q.c) ? (q.x ? { x: 1, c: 'kaffee', l: q.l } : pay(q)) : q);
   S.bag = S.bag.filter(q => !gone(q.c) || pay(q)); S.wait = S.wait.filter(c => !gone(c)); S.gens = S.gens.filter(c => !gone(c)); S.co += co;
@@ -185,7 +186,7 @@ function easeGens() {
   if (S.ev && gone(S.ev.c)) S.ev.c = 'kaffee';
   if (S.shop && S.shop.o) S.shop.o.forEach(q => { if (q.it && gone(q.it[0])) q.it[0] = 'kaffee'; });
   if (S.daily && S.daily.j) S.daily.j.forEach(q => { if (!q.c || !gone(q.c)) return; const a = CHAINS[q.c], b = CHAINS.backen; q.t = q.x ? q.t.replace(a.items[q.l - 1][0], b.items[q.l - 1][0]) : q.t.replace(a.gen, b.gen); q.c = 'backen'; });
-  news.push('Neue Maschinen kommen jetzt ab Level 15.' + (co ? ` +${co} Münzen für deine Waren.` : ''));
+  news.push('Neue Maschinen kommen jetzt ab Level 20.' + (co ? ` +${co} Münzen für deine Waren.` : ''));
 }
 // Fertige Bestellungen stehen immer vorne, sonst bleibt die Reihenfolge
 function readyFirst() {
