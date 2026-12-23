@@ -239,13 +239,26 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 <button id="dlg" hidden></button>
 <div id="fx" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
-<script src="content.js"></script>
-<script src="content2.js"></script>
-<script src="content3.js"></script>
-<script src="content4.js"></script>
-<script src="game.js"></script>
+<script src="content.js?v=49aceca55d"></script>
+<script src="content2.js?v=49aceca55d"></script>
+<script src="content3.js?v=49aceca55d"></script>
+<script src="content4.js?v=49aceca55d"></script>
+<script src="game.js?v=49aceca55d"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+// Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
+(() => {
+  const VER = '49aceca55d'; let busy = false;
+  async function look() {
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const r = await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }), m = r.ok && (await r.text()).match(/moewenbucht-([0-9a-f]{10})/);
+      if (m && m[1] !== VER && sessionStorage.getItem('neu') !== m[1]) { sessionStorage.setItem('neu', m[1]); window.__bay.store(); location.replace('./?v=' + m[1]); }
+    } catch (e) { /* ohne Internet einfach weiterspielen */ }
+    busy = false;
+  }
+  look(); document.addEventListener('visibilitychange', look); addEventListener('pageshow', e => { if (e.persisted) look(); });
+})();
 // Im Safari-Fenster zeigen, wie das Spiel auf den Home-Bildschirm kommt (dort hat es einen eigenen, sicheren Spielstand)
 (() => {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
