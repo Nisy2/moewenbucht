@@ -295,9 +295,11 @@ addStory([
    ['Willkommensschild', [[ST, 'Er ist gelandet! In ihm liegt eine Spieldose und ein Brief.'], [T, '„Wenn ihr das hört, dann habt ihr nie aufgehört, neugierig zu sein. Euer Emil.“']]],
    ['Das Sternenfest', [[T, 'Vom kaputten Dach bis zu den Sternen. Jule, du hast uns allen ein Zuhause gebaut.'], [J, 'Wir haben das zusammen gebaut. Jeder von uns.'], [M, 'Schlagzeile: „Zweihundert Schritte ins Glück!“'], [J, 'Und du da draußen: Danke, dass du die ganze Reise dabei warst!']]]]
 ], (k, i) => 600 + k * 70 + i * 15, {});
+// Am Anfang gibt es nur die Kaffeemaschine, der Backofen kommt mit Level 5 (Bau 4 fertig)
 // Neue Maschinen: ab Level 20 alle 10 Level (Bau 19 fertig = Level 20), die letzten beiden passend zu Winterdorf und Pirateninsel
 C.TASKS.forEach(t => { delete t.unlock; });
-[[19, 'garten', 'fiete', 'Hier, Theas alte Gießkanne! Damit wachsen Blumen für die Gäste.'],
+[[4, 'backen', 'jule', 'Und das Beste: Der alte Backofen läuft wieder! Jetzt gibt es auch Gebäck.'],
+  [19, 'garten', 'fiete', 'Hier, Theas alte Gießkanne! Damit wachsen Blumen für die Gäste.'],
   [29, 'meer', 'fiete', 'Und nimm meinen Strandeimer. Am Strand findest du die schönsten Sachen!'],
   [39, 'eis', 'thea', 'Übrigens: Die Eismaschine von 1962 ist repariert. Sie läuft wie am ersten Tag!'],
   [59, 'kunst', 'nele', 'Ich schenke dir meinen Malkasten. Jetzt wird es bunt auf der Theke!'],

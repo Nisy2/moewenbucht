@@ -23,12 +23,15 @@ const I = {
 let S = null, quiet = false;
 function fresh() {
   const b = Array(COLS * ROWS).fill(null), at = (x, y) => y * COLS + x;
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
-    if (y < 2 || y > 6 || x === 0 || x === 5) b[at(x, y)] = { x: 1, c: rnd(2) ? 'kaffee' : 'backen', l: 1 + rnd(3) };
-  b[at(1, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
-  b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 5)] = { c: 'backen', l: 1 };
-  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 3,
-    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
+  b[MID] = { g: 'kaffee' }; b[at(1, 2)] = { c: 'kaffee', l: 1 }; b[at(3, 2)] = { c: 'kaffee', l: 1 };
+  return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, tips: {}, grp: 1, up: 1, hi: 4, lo: 2, m10: 3,
+    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }] };
+}
+// Kisten mit versteckten Waren gibt es zurzeit nicht. Aus alten Spielstaenden verschwinden sie, Kistenoeffner werden zu Energie
+function noCrates(d) {
+  d.b = d.b.map(q => q && q.x ? null : q); d.wait = (d.wait || []).filter(q => !(q && q.x));
+  if (d.hammer) { d.en += d.hammer * 10; d.hammer = 0; }
+  if (d.daily && d.daily.j) d.daily.j.forEach(q => { if (q.k === 'crate' && q.n < q.g) Object.assign(q, { k: 'serve', n: 0, g: 4, t: 'Bediene 4 Gäste' }); });
 }
 // Alte Spielstaende hatten 7 mal 9 Felder. Maschinen und Waren bleiben, ueberzaehlige Kisten fallen weg,
 // und wenn es eng wird, werden gleiche Waren zusammengelegt
@@ -56,7 +59,7 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (d && d.b && d.b.length === 63) shrink(d);
-    if (d && d.b && d.b.length === COLS * ROWS) { if (d.ch === undefined && d.intro2) d.ch = 1; if (!d.m10) d.m10 = 0; return Object.assign(fresh(), d); }
+    if (d && d.b && d.b.length === COLS * ROWS) { if (d.ch === undefined && d.intro2) d.ch = 1; if (!d.m10) d.m10 = 0; noCrates(d); return Object.assign(fresh(), d); }
   } catch (e) { /* neu beginnen */ }
   return fresh();
 }
@@ -226,6 +229,7 @@ function nextSize() {
 // Gaeste kommen in Gruppen von 1 bis 5. Erst wenn alle bedient sind, kommt die naechste Gruppe
 function fillOrders() {
   if (S.orders.length) return;
+  if (tutOn() && S.served === 1) { S.orders = [{ w: 'gast2', i: [['kaffee', 2]], co: 10 }]; return; } // zweiter Gast der Anleitung
   const n = nextSize();
   while (S.orders.length < n) { const o = newOrder(); if (!o) break; S.orders.push(o); }
   S.grp = S.orders.length; if (S.grp < n) S.up = -1; // so viele verschiedene Waren gibt es noch nicht
@@ -234,13 +238,14 @@ function fillOrders() {
 function build() {
   const t = TASKS[S.done]; if (!t || S.co < t.cost) return false;
   S.co -= t.cost; S.done++; S.en += S.done < 10 ? 2 : S.done < 30 ? 10 : 20; // immer weniger, als der Bau gekostet hat
-  if (S.done && FREE.some(q => q[0] === S.done)) news.push(`Neu auf der Theke: ×${cap()}`);
-  if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
+  const neu = t.unlock && !S.gens.includes(t.unlock) ? t.unlock : '';
+  if (S.done && FREE.some(q => q[0] === S.done)) S.neu = 'mul', news.push(`Neu auf der Theke: ×${cap()}`);
+  if (neu) { S.gens.push(neu); S.wait.push(neu); S.neu = neu; }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
   tutWait = tutOn() && !quiet; tutDraw();
   if (!quiet) setTimeout(() => talk(t.d, () => {
     tutWait = false; tutDraw();
-    if (t.unlock) box(`Neu: ${CHAINS[t.unlock].gen}`, `Steht ab jetzt auf deiner Theke. Antippen bringt neue Waren.`, [['board', 'Zur Theke'], ['close', 'Später']]);
+    if (neu) { box('Neue Maschine!', `Du bekommst: <b>${CHAINS[neu].gen}</b>`, [['board', 'Abholen'], ['close', 'Später']]); $('modal').querySelector('p').insertAdjacentHTML('beforebegin', `<div class="neu">${gen(neu)}</div>`); }
     else if (chapter() > S.ch) nextChapter();
     else if (S.done === TASKS.length) box('Alle 200 Level geschafft!', 'Die Möwenbucht strahlt vom Hafen bis zu den Sternen. Bestellungen, Tagesaufgaben und Wochen-Events gehen immer weiter.', [['close', 'Schön!']]);
   }), 1300);
@@ -404,6 +409,7 @@ function go(v) {
   if (v === 'bay') drawBay(); else if (v === 'board') { drawOrders(); layout(); }
   drawAll();
   if (v === 'bay' && tutOn() && !S.done && S.co >= TASKS[0].cost && !S.story) talk(INTRO, () => { S.story = 1; store(); tutDraw(); });
+  if (v === 'board' && S.intro && S.neu && !lines && $('modal').hidden) { const n = S.neu; S.neu = ''; store(); guide(n === 'mul' ? 'mul' : 'neu', true, n); }
 }
 let toastT = 0;
 function toast(s) { if (quiet) return; const t = $('toast'); t.style.whiteSpace = 'pre-line'; t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1700 + (s.split('\n').length - 1) * 900); }
@@ -467,7 +473,7 @@ function timeLeft(end) {
 const monthKey = () => { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); };
 const MONTHS = [['Januar', 'Neujahrszauber', 'winter', 2, 'Schneebälle'], ['Februar', 'Monat der Herzen', 'backen', 6, 'Donuts'], ['März', 'Frühlingserwachen', 'garten', 2, 'Keimlinge'], ['April', 'Große Eiersuche', 'hof', 1, 'Ostereier'], ['Mai', 'Blütenfest', 'garten', 5, 'Margeriten'], ['Juni', 'Badespaß', 'pool', 4, 'Wasserbälle'], ['Juli', 'Strandmonat', 'meer', 3, 'Seesterne'], ['August', 'Eisfestival', 'eis', 3, 'Eistüten'], ['September', 'Obsternte', 'laden', 2, 'Äpfel'], ['Oktober', 'Goldener Herbst', 'laden', 4, 'Trauben'], ['November', 'Kakaozeit', 'winter', 4, 'Kakaotassen'], ['Dezember', 'Winterwunder', 'winter', 1, 'Schneeflocken']];
 // Punkte, Belohnung fuer alle, zusaetzliche VIP-Belohnung
-const MSTEPS = [[100, { co: 10 }, { en: 40 }], [300, { hammer: 2 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 20 }, { co: 200 }], [1500, { co: 80 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 40 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
+const MSTEPS = [[100, { co: 10 }, { en: 40 }], [300, { en: 20 }, { gem: 10 }], [600, { joker: 1 }, { joker: 1 }], [1000, { en: 20 }, { co: 200 }], [1500, { co: 80 }, { joker: 2 }], [2100, { joker: 1 }, { en: 150 }], [2800, { en: 40 }, { co: 400 }], [3500, { gem: 25 }, { gem: 50 }]];
 // Tauschladen: Preis in Sammelstuecken, n = so oft im Monat
 const SWAP = [{ r: { joker: 1 }, p: 150, n: 10 }, { r: { hammer: 2 }, p: 100, n: 10 }, { r: { en: 20 }, p: 100, n: 10 }, { r: { co: 0.25 }, p: 120, n: 10 }, { r: { gem: 10 }, p: 200, n: 5 }, { deko: true, p: 300, n: 1 }];
 const month = () => MONTHS[monthKey() % 12];
@@ -490,7 +496,7 @@ function useTool(k) {
 function monthIntro() {
   if (!S.mon || S.mon.seen || S.done < 1 || lines || !$('modal').hidden) return;
   S.mon.seen = true; store(); const M = month();
-  box(M[1], `Sammle ${M[4]}! Du bekommst sie für jede Bestellung und wenn du Waren ab Stufe 4 herstellst. Tausche sie gegen Joker, Kistenöffner und andere Geschenke.`, [['month', 'Zum Event'], ['close', 'Später']]);
+  box(M[1], `Sammle ${M[4]}! Du bekommst sie für jede Bestellung und wenn du Waren ab Stufe 4 herstellst. Tausche sie gegen Joker, Energie und andere Geschenke.`, [['month', 'Zum Event'], ['close', 'Später']]);
   $('modal').querySelector('p').insertAdjacentHTML('beforebegin', `<div class="bigtok">${tokI()}</div>`);
 }
 function drawSide() {
@@ -503,7 +509,7 @@ function drawSide() {
 const CARDI = '<i><svg viewBox="0 0 24 24" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2.500" fill="#5cb8e0" transform="rotate(-12 8 12)"/><rect x="9" y="4" width="12" height="16" rx="2.500" fill="#fff6e2" transform="rotate(8 15 12)"/><path d="M15.600 8l1.300 2.700 2.900.3-2.200 2 .7 2.900-2.700-1.400-2.500 1.500.5-2.900-2.200-1.900 2.900-.5z" fill="#ffc23d" stroke-width="1.200"/></svg></i>';
 const SETN = { kaffee: 'Im Café', backen: 'Backstube', garten: 'Blumen', meer: 'Am Strand', eis: 'Eisdiele', kunst: 'Malstunde', pool: 'Badetag', laden: 'Markttag', hof: 'Bauernhof', winter: 'Winterzeit', pirat: 'Piraten' };
 const FOLK = [['jule', 'fiete', 'mira', 'holm', 'thea', 'gast1', 'gast2', 'nele', 'ben'], ['lina', 'hinnerk', 'frieda', 'tom', 'kuno', 'rosa', 'stella', 'jule', 'fiete']];
-const CGIFT = [{ en: 30, gem: 5 }, { hammer: 3, en: 20 }, { joker: 2, gem: 5 }, { joker: 2, gem: 15 }], CBIG = { en: 80, gem: 50, joker: 3 }, SWAPN = 5;
+const CGIFT = [{ en: 30, gem: 5 }, { en: 50 }, { joker: 2, gem: 5 }, { joker: 2, gem: 15 }], CBIG = { en: 80, gem: 50, joker: 3 }, SWAPN = 5;
 // Jeden Monat andere Alben: Monatsthema, Leute, Orte und ein wechselndes Thema
 function cardSets(key) {
   const m = MONTHS[key % 12][2], ks = Object.keys(SETN).filter(k => k !== m), goods = k => ({ n: SETN[k], c: [...CHAINS[k].items.map((x, i) => [x[0], () => item(k, i + 1)]), [CHAINS[k].gen, () => gen(k)]] });
@@ -630,11 +636,11 @@ function paid(k) {
 }
 window.onPaid = id => { const k = Object.keys(PACKS).find(x => PACKS[x].id === id); if (k) paid(k); };
 /* ---------- Tages-Event: 10 Aufgaben ---------- */
-const DAYSTEPS = [[3, { en: 10 }], [6, { hammer: 1, gem: 3 }], [10, { joker: 1, en: 30, gem: 10 }]];
+const DAYSTEPS = [[3, { en: 10 }], [6, { en: 10, gem: 3 }], [10, { joker: 1, en: 30, gem: 10 }]];
 const DAYNAMES = ['Sonntagsfest', 'Montagsfrühstück', 'Dienstagsmarkt', 'Mittwochspicknick', 'Donnerstagsgrillen', 'Freitagsparty', 'Samstagsausflug'];
 function newDay() {
-  const g = S.gens.slice(), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)], freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
-  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 17 && JOBS[i].l >= 5) && !(S.done < 29 && JOBS[i].l >= 6) && !(JOBS[i].k === 'free' && freeGone) && !(JOBS[i].k === 'crate' && S.b.filter(q => q && q.x).length < 4)), pick = [];
+  const g = S.gens.slice(), A = g.splice(rnd(g.length), 1)[0], B = g[rnd(g.length)] || A, freeGone = S.shop && S.shop.day === today() && S.shop.got.includes(0);
+  const pool = JOBS.map((_, i) => i).filter(i => !(S.done < 17 && JOBS[i].l >= 5) && !(S.done < 29 && JOBS[i].l >= 6) && !(JOBS[i].k === 'free' && freeGone) && JOBS[i].k !== 'crate' && !(JOBS[i].c === 'B' && !g.length)), pick = [];
   while (pick.length < 10) pick.push(pool.splice(rnd(pool.length), 1)[0]);
   return { day: today(), got: 0, j: pick.sort((a, b) => a - b).map(i => {
     const J = JOBS[i], c = J.c && (J.c === 'A' ? A : B), g = J.k === 'earn' ? Math.round(J.n * (1 + Math.max(0, chapter() - 1) * 0.3) / 10) * 10 : J.n;
@@ -737,7 +743,7 @@ function daily() {
   if (chapter() > S.ch && $('modal').hidden) nextChapter(); else monthIntro();
   changed();
 }
-function settings() { box('Einstellungen', 'Das Spiel speichert automatisch.', [['close', 'Weiterspielen'], ['sound', S.sound ? 'Ton ist an' : 'Ton ist aus'], ['reset', 'Neu beginnen']]); }
+function settings() { box('Einstellungen', 'Das Spiel speichert automatisch.', [['close', 'Weiterspielen'], ['help', 'Hilfe noch einmal zeigen'], ['sound', S.sound ? 'Ton ist an' : 'Ton ist aus'], ['reset', 'Neu beginnen']]); }
 function act(a) {
   audio();
   if (!S.intro) { // am Anfang geht nur der gezeigte Zug
@@ -775,6 +781,11 @@ function act(a) {
   else if (a === 'reset') box('Wirklich neu beginnen?', 'Dein ganzer Fortschritt wird gelöscht.', [['close', 'Nein, behalten'], ['wipe', 'Ja, alles löschen']]);
   else if (a === 'wipe') { S = fresh(); fillOrders(); store(); $('modal').hidden = true; start(); }
   else if (a.startsWith('serve-')) { if (!serve(+a.slice(6))) { const o = S.orders[+a.slice(6)], q = o.i.find(([c, l]) => !count(c, l)) || o.i[0]; openGoods(...q); } }
+  else if (a.startsWith('info-')) { snd(500); guide(a.slice(5), true); }
+  else if (a === 'help') { S.tips = {}; store(); $('modal').hidden = true; toast('Tippe einfach auf etwas. Jule zeigt dir dann, wie es geht.'); }
+  // Beim ersten Antippen zeigt Jule, wie es geht
+  if (a.startsWith('ev-')) guide(a.slice(3)); else if (a === 'month' || a === 'look' || a === 'bag') guide(a); else if (a === 'mul' && cap() > 1) guide('mul');
+  else if (!$('modal').hidden && $('modal').querySelector('.goods')) guide('goods');
 }
 $('more').addEventListener('click', () => $('brow').scrollTo({ left: 9999, behavior: 'smooth' }));
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act); });
@@ -841,7 +852,7 @@ G.addEventListener('pointerup', e => {
   if (d.moved) { const j = at(e); if (j < 0 || !tutMay(j) || !move(d.i, j)) { drawBoard(); drawInfo(); } return; }
   menu = S.intro && !!q && !q.g && !(menu && sel === d.i); sel = q && (menu || q.g) ? d.i : -1;
   if (q && q.g && produce(d.i)) return;
-  drawBoard(); drawInfo();
+  drawBoard(); drawInfo(); if (menu) guide(S.tips.ware && S.joker ? 'joker' : 'ware');
 });
 G.addEventListener('pointercancel', () => { D = null; drawBoard(); });
 function pair() {
@@ -854,11 +865,12 @@ setInterval(() => {
   drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
   if (view === 'board' && S.intro && !D && ++idle % 6 === 0) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
 }, 1000);
-addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); tutDraw(); });
+addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); tutDraw(); coachDraw(); });
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (ac) ac.suspend(); } else { if (ac) ac.resume(); if (S.intro) daily(); drawAll(); } });
 // Zurueck-Taste von Android: true = im Spiel behandelt, false = App verlassen
 window.onNativeBack = () => {
+  if (coach) { coachNext(); return true; }
   if (lines) { sayNext(); return true; }
   if (!$('modal').hidden) { $('modal').hidden = true; return true; }
   if (view === 'extra') { go(from); return true; }
@@ -897,6 +909,47 @@ function tutDraw() {
 }
 G.addEventListener('pointerdown', () => { if (D) $('tut').classList.add('zieh'); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => $('tut').classList.remove('zieh'));
+/* ---------- Hilfe beim ersten Antippen: Jule zeigt auf eine Stelle und erklaert sie ---------- */
+var coach = null;
+const on = s => () => { const e = document.querySelector(s); return e && e.offsetWidth ? area(e) : null; };
+const onGen = c => () => { const i = S.b.findIndex(q => q && q.g === c), r = area($('grid')); return i < 0 ? null : { left: r.left + i % COLS * cw, top: r.top + (i / COLS | 0) * cell, width: cw, height: cell }; };
+const GUIDE = {
+  lv: () => [[on('#lv'), 'Das ist dein Level. Mit jedem Bau in der Bucht steigt es. Der Balken zeigt, ob deine Münzen schon für den nächsten Bau reichen.']],
+  en: () => [[on('#en'), 'Das ist deine Energie. Jedes Tippen auf eine Maschine kostet 1 Energie. Jede Minute kommt 1 dazu, auch wenn das Spiel zu ist.']],
+  co: () => [[on('#co'), 'Das sind deine Münzen. Die bekommst du von den Gästen. In der Bucht baust du damit.']],
+  day: () => [[on('#sec-day .job'), 'Das sind deine Aufgaben für heute. Du schaffst sie einfach beim Spielen.'], [on('#sec-day .steps'), 'Für 3, 6 und 10 geschaffte Aufgaben gibt es Geschenke. Sie kommen von selbst.']],
+  week: () => [[on('#sec-week .evt'), `Diese Woche zählt besonders: ${CHAINS[S.ev.c].gen}. Bestellungen mit Waren daraus bringen doppelte Punkte.`], [on('#sec-week .steps'), 'Für genug Punkte bekommst du diese Geschenke. Sie kommen von selbst.']],
+  month: () => [[on('#sec-month .mnext'), `Sammle ${month()[4]}! Es gibt sie für jede Bestellung und für Waren ab Stufe 4.`], [on('#sec-month .deals .deal'), 'Hier tauschst du sie gegen Geschenke. Tippe einfach auf das, was du möchtest.']],
+  shop: () => [[on('#sec-shop .deal'), 'Hier gibt es jeden Tag etwas gratis. Tippe darauf, um es abzuholen.'], [on('#sec-shop .deal:nth-child(2)'), 'Alles andere kostet Juwelen. Die bekommst du bei den Events und wenn du neue Waren entdeckst.']],
+  cards: () => [[on('#sec-cards .cards .card'), 'Sammle alle Karten! Neue Karten bekommst du, wenn du viele Gäste bedienst.'], [on('#sec-cards [data-act=copen]'), 'Hier warten neue Karten. Tippe darauf, um sie aufzudecken.'], [on('#sec-cards .ctabs'), 'Es gibt 4 Alben. Hier wechselst du zwischen ihnen.'], [on('#sec-cards .cgifts'), 'Ist ein Album voll, bekommst du dieses Geschenk.'], [on('#sec-cards .card.un'), 'Fehlt noch eine Karte? Tippe sie an. Du kannst sie gegen 5 doppelte tauschen.']],
+  mul: () => [[on('#mul'), 'Hier stellst du ein, wie viel Energie ein Tippen kostet. Bei ×2 kostet es 2 Energie, dafür kommt gleich eine bessere Ware.']],
+  look: () => [[on('#modal .map'), 'Das sind alle Orte. Tippe auf einen, um ihn anzusehen. Neue Orte öffnen sich mit deinem Level.']],
+  bag: () => [[on('#modal .bag'), 'Das ist dein Lager. Tippe auf eine Ware, dann kommt sie zurück auf die Theke.']],
+  goods: () => [[on('#modal .goods .now'), 'Das wünscht sich der Gast. Zwei gleiche Waren ergeben immer die nächste in der Reihe.']],
+  ware: () => [[on('#info'), 'Eine Ware kannst du lagern oder verkaufen. Zum Kombinieren ziehst du sie auf eine gleiche Ware.']],
+  joker: () => [[on('#info [data-act=joker]'), 'Das ist ein Joker. Er macht diese Ware sofort eine Stufe besser.']],
+  neu: c => [[onGen(c), `Das ist neu: ${CHAINS[c].gen}! Tippe darauf, dann kommen neue Waren heraus.`], [on('#orders .order:last-child'), 'Ab jetzt wünschen sich die Gäste auch Waren aus der neuen Maschine.']]
+};
+function guide(k, always, x) {
+  if (quiet || coach || !S.intro || !GUIDE[k] || (!always && S.tips[k])) return;
+  S.tips[k] = 1; store(); coach = { L: GUIDE[k](x), i: 0 }; coachDraw();
+}
+function coachNext() { if (!coach) return; snd(500); coach.i++; coachDraw(); }
+function coachDraw() {
+  const el = $('coach'); let r = null;
+  while (coach && coach.i < coach.L.length && !(r = coach.L[coach.i][0]())) coach.i++;
+  if (!r) { coach = null; el.hidden = true; return; }
+  const v = $('extra-view'); if (view === 'extra') { v.scrollTop += r.top - HH * 0.3; r = coach.L[coach.i][0](); }
+  const last = !coach.L.slice(coach.i + 1).some(q => q[0]());
+  el.innerHTML = `<u></u><i>${HAND}</i><div class="tip"><span>${face('jule', 'froh')}</span><p>${coach.L[coach.i][1]}</p><b>${last ? 'Verstanden' : 'Weiter'}</b></div>`; el.hidden = false;
+  const top = Math.max(4, r.top - 5), end = Math.min(HH - 4, r.top + r.height + 5), left = Math.max(4, r.left - 5), right = Math.min(WW - 4, r.left + r.width + 5);
+  el.querySelector('u').style.cssText = `left:${left}px;top:${top}px;width:${right - left}px;height:${end - top}px`;
+  const tip = el.querySelector('.tip'), h = tip.offsetHeight, x = Math.max(6, Math.min(WW - 62, (left + right) / 2 - 18)), hand = el.querySelector('i');
+  const below = end + 70 + h < HH - 8, y = below ? end - 6 : top + 6; tip.style.top = (below ? end + 66 : Math.max(8, top - 66 - h)) + 'px';
+  const T = d => `translate(${x}px,${y - 4 + (below ? d : -d)}px)${below ? '' : ' rotate(180deg)'}`; hand.style.transform = T(0);
+  if (!calm) hand.animate([{ transform: T(9) }, { transform: T(0) }, { transform: T(9) }], { duration: 950, iterations: Infinity, easing: 'ease-in-out' });
+}
+$('coach').addEventListener('click', coachNext);
 function start() {
   go(tutOn() && !S.done && S.co < TASKS[0].cost ? 'board' : 'bay');
   if (S.intro) daily();

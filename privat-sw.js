@@ -1,6 +1,6 @@
 // Legt das ganze Spiel auf dem Handy ab, damit es ohne Internet startet. Neue Version = neuer Name = neuer Download
-const NAME = 'meinebucht-fbd22ce329', FILES = ['privat-8fmbj55f.html', 'symbol-180.png', 'symbol-192.png'];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f + '?v=fbd22ce329', { cache: 'reload' }))))); });
+const NAME = 'meinebucht-3f772ce27e', FILES = ['privat-8fmbj55f.html', 'symbol-180.png', 'symbol-192.png'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f + '?v=3f772ce27e', { cache: 'reload' }))))); });
 // Laeuft noch eine alte Version, wird sie nach dem Aktualisieren einmal neu geladen
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const old = (await caches.keys()).filter(n => n.startsWith(NAME.split('-')[0] + '-') && n !== NAME);
