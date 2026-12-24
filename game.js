@@ -118,12 +118,14 @@ const TOP = [[0, 2], [3, 3], [9, 4], [17, 5], [29, 6], [44, 7], [64, 8]], LOW = 
 const BASE = [[0, 8], [29, 6], [44, 4]], PAY = [[0, 0.9], [5, 1.02], [10, 1.14], [29, 1.08], [44, 0.9]]; // kleine Preise, dafuer auch wenige Muenzen
 const stage = T => T.reduce((v, q) => S.done >= q[0] ? q[1] : v, 1);
 // Jede Ware wird nur von einem Gast gewuenscht, moeglichst auch jede Maschine nur einmal. null = nichts Neues mehr frei
-function newOrder() {
+// more = so viele Gaeste sollen nach diesem noch kommen. Zwei Wuensche gibt es, wenn dann fuer alle genug verschiedene Waren bleiben
+function newOrder(more) {
   const top = stage(TOP), low = stage(LOW), taken = new Set(), chains = new Set();
   S.orders.forEach(o => o.i.forEach(q => { taken.add(q.join()); chains.add(q[0]); }));
   const busy = S.orders.map(o => o.w), people = Object.keys(PEOPLE).filter(k => S.done >= (PEOPLE[k].from || 0) && !busy.includes(k));
-  const items = [], n = S.gens.length > 2 && Math.random() < 0.45 ? 2 : 1, min = S.done >= 5 ? 2 : 1;
+  const items = [], min = S.done >= 5 ? 2 : 1;
   const list = (gens, i) => { const L = []; gens.forEach(c => { for (let l = Math.max(min, low - i); l <= Math.max(min, top - i); l++) if (!taken.has(c + ',' + l)) L.push([c, l]); }); return L; };
+  const n = list(S.gens, 0).length >= more + 2 && Math.random() < 0.5 ? 2 : 1;
   for (let i = 0; i < n; i++) {
     // Alle Maschinen kommen reihum dran: gewuenscht wird, was laenger nicht dran war
     let L = list(S.gens, i); const other = L.filter(q => !chains.has(q[0])); if (other.length) L = other;
@@ -133,7 +135,7 @@ function newOrder() {
     S.asked[c] = ++S.asked.n; items.push(q); taken.add(q.join()); chains.add(c);
   }
   if (!items.length || !people.length) return null;
-  return { w: people[rnd(people.length)], i: items, co: Math.round((stage(BASE) + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * stage(PAY) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
+  return { w: people[rnd(people.length)], i: items, co: Math.round((stage(BASE) * (items.length > 1 ? 1.5 : 1) + items.reduce((s, q) => s + Math.pow(2, q[1] - 1) * 0.9, 0)) * stage(PAY) * (1 + Math.max(0, chapter() - 1) * 0.3)) };
 }
 function tick() {
   const now = Date.now();
@@ -231,7 +233,7 @@ function fillOrders() {
   if (S.orders.length) return;
   if (tutOn() && S.served === 1) { S.orders = [{ w: 'gast2', i: [['kaffee', 2]], co: 10 }]; return; } // zweiter Gast der Anleitung
   const n = nextSize();
-  while (S.orders.length < n) { const o = newOrder(); if (!o) break; S.orders.push(o); }
+  while (S.orders.length < n) { const o = newOrder(n - S.orders.length - 1); if (!o) break; S.orders.push(o); }
   S.grp = S.orders.length; if (S.grp < n) S.up = -1; // so viele verschiedene Waren gibt es noch nicht
   rowX = 0; $('brow').scrollLeft = 0;
 }
@@ -602,7 +604,7 @@ function monthView() {
   const m = S.mon, M = MONTHS[m.key % 12], T = packTimes();
   const next = MSTEPS.find(s => m.pts < s[0]);
   const shop = SWAP.map((s, i) => { const n = m.buys[i] || 0, off = n >= s.n || m.tok < s.p; if (s.r && s.r.hammer && !S.b.some(x => x && x.x)) return ''; const r = s.r && swapWin(s), k = r && Object.keys(r)[0];
-    return `<button class="deal ${off ? 'no' : ''}" data-act="swap-${i}"><div class="pic">${s.deko ? tokI() : I[k]}</div>${s.deko ? 'Deko für deine Bucht' : words(r)}<small>${n >= s.n ? '' : s.n > 1 ? `Noch ${s.n - n}-mal` : 'Einmalig'}</small><u>${n >= s.n ? 'Geholt' : tokI() + s.p}</u></button>`; }).join('');
+    return `<button class="deal ${off ? 'no' : ''}" data-act="swap-${i}"><div class="pic">${s.deko ? tokI() : I[k]}</div><span>${s.deko ? 'Deko für deine Bucht' : words(r)}</span><small>${n >= s.n ? '' : s.n > 1 ? `Noch ${s.n - n}-mal` : 'Einmalig'}</small><u>${n >= s.n ? 'Geholt' : tokI() + s.p}</u></button>`; }).join('');
   return `<div class="sec" id="sec-month"><div class="evt"><div class="pic">${item(M[2], M[3])}</div><div><h2>${M[1]}</h2><p>${timeLeft(T.p.end)}</p></div></div>
     <div class="mnext"><span>${next ? `<b>${m.pts} von ${next[0]}</b> ${M[4]}` : `<b>Alles geschafft!</b> ${m.pts} ${M[4]}`}</span><span>${next ? prize(next[1]) : ''}</span></div>
     <div class="prog"><i style="width:${next ? m.pts / next[0] * 100 : 100}%"></i></div>
@@ -711,7 +713,7 @@ function weekView() {
   const E = EVENTS.find(x => x.c === S.ev.c), days = weekDays(), top = STEPS[STEPS.length - 1][0];
   return `<div class="sec" id="sec-week"><div class="evt"><div class="pic">${gen(E.c)}</div><div><h2>${E.n}</h2><p>${days === 1 ? 'Endet heute' : `Noch ${days} Tage`}</p></div></div>
     <div class="prog" style="margin-top:14px"><i style="width:${Math.min(100, S.ev.pts / top * 100)}%"></i></div><b>${S.ev.pts} Punkte</b>
-    <div class="steps">${STEPS.map((s, i) => `<div class="step ${i < S.ev.got ? 'ok' : i === S.ev.got ? 'now' : ''}"><small>${s[0]}</small>${prize(s[1])}</div>`).join('')}</div></div>`;
+    <div class="steps">${STEPS.map((s, i) => `<div class="step ${i < S.ev.got ? 'ok' : i === S.ev.got ? 'now' : ''}"><small>${s[0]} Punkte</small><span>${i < S.ev.got ? '✓ ' : ''}${prize(s[1])}</span></div>`).join('')}</div></div>`;
 }
 function shopView() {
   const deal = (act, pic, name, cost, off) => `<button class="deal ${off ? 'no' : ''}" data-act="${act}"><div class="pic">${pic}</div>${name}<u>${cost}</u></button>`;
@@ -918,7 +920,7 @@ const GUIDE = {
   en: () => [[on('#en'), 'Das ist deine Energie. Jedes Tippen auf eine Maschine kostet 1 Energie. Jede Minute kommt 1 dazu, auch wenn das Spiel zu ist.']],
   co: () => [[on('#co'), 'Das sind deine Münzen. Die bekommst du von den Gästen. In der Bucht baust du damit.']],
   day: () => [[on('#sec-day .job'), 'Das sind deine Aufgaben für heute. Du schaffst sie einfach beim Spielen.'], [on('#sec-day .steps'), 'Für 3, 6 und 10 geschaffte Aufgaben gibt es Geschenke. Sie kommen von selbst.']],
-  week: () => [[on('#sec-week .evt'), `Diese Woche zählt besonders: ${CHAINS[S.ev.c].gen}. Bestellungen mit Waren daraus bringen doppelte Punkte.`], [on('#sec-week .steps'), 'Für genug Punkte bekommst du diese Geschenke. Sie kommen von selbst.']],
+  week: () => [[on('#sec-week .evt'), `Diese Woche zählt besonders: ${CHAINS[S.ev.c].gen}. Bestellungen mit Waren daraus bringen doppelte Punkte.`], [on('#sec-week .step.now'), 'Für genug Punkte bekommst du diese Geschenke, eins nach dem anderen. Sie kommen von selbst.']],
   month: () => [[on('#sec-month .mnext'), `Sammle ${month()[4]}! Es gibt sie für jede Bestellung und für Waren ab Stufe 4.`], [on('#sec-month .deals .deal'), 'Hier tauschst du sie gegen Geschenke. Tippe einfach auf das, was du möchtest.']],
   shop: () => [[on('#sec-shop .deal'), 'Hier gibt es jeden Tag etwas gratis. Tippe darauf, um es abzuholen.'], [on('#sec-shop .deal:nth-child(2)'), 'Alles andere kostet Juwelen. Die bekommst du bei den Events und wenn du neue Waren entdeckst.']],
   cards: () => [[on('#sec-cards .cards .card'), 'Sammle alle Karten! Neue Karten bekommst du, wenn du viele Gäste bedienst.'], [on('#sec-cards [data-act=copen]'), 'Hier warten neue Karten. Tippe darauf, um sie aufzudecken.'], [on('#sec-cards .ctabs'), 'Es gibt 4 Alben. Hier wechselst du zwischen ihnen.'], [on('#sec-cards .cgifts'), 'Ist ein Album voll, bekommst du dieses Geschenk.'], [on('#sec-cards .card.un'), 'Fehlt noch eine Karte? Tippe sie an. Du kannst sie gegen 5 doppelte tauschen.']],
