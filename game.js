@@ -28,7 +28,7 @@ function fresh() {
   b[at(1, 4)] = { g: 'kaffee' }; b[at(4, 4)] = { g: 'backen' };
   b[at(2, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 3)] = { c: 'kaffee', l: 1 }; b[at(3, 5)] = { c: 'backen', l: 1 };
   return { b, en: MAXE, ts: Date.now(), co: 0, xp: 0, lv: 1, done: 0, served: 0, gens: ['kaffee', 'backen'], wait: [], intro: false, sound: true, day: '', gem: 10, bag: [], slots: 4, album: {}, cal: 0, daily: null, ev: null, shop: null, packs: null, mon: null, cards: null, medals: [], joker: 0, hammer: 0, ch: 0, mult: 1, asked: { n: 0 }, grp: 2, up: 1, hi: 4, lo: 2, m10: 3,
-    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 8 }, { w: 'gast2', i: [['backen', 2]], co: 8 }] };
+    orders: [{ w: 'fiete', i: [['kaffee', 2]], co: 10 }, { w: 'gast2', i: [['backen', 2]], co: 10 }] };
 }
 // Alte Spielstaende hatten 7 mal 9 Felder. Maschinen und Waren bleiben, ueberzaehlige Kisten fallen weg,
 // und wenn es eng wird, werden gleiche Waren zusammengelegt
@@ -154,7 +154,7 @@ function produce(i) {
   if (j < 0) { toast('Die Theke ist voll. Kombiniere oder verkaufe etwas.'); return false; }
   tick(); while (m > 1 && S.en < m) m /= 2;
   if (!useEnergy(m)) { noEnergy(); return false; }
-  const l = Math.log2(m) + (Math.random() < 0.25 ? 2 : 1);
+  const l = Math.log2(m) + (!tutOn() && Math.random() < 0.25 ? 2 : 1);
   S.b[j] = { c: g, l }; flyFrom[j] = i; snd(380 + l * 60); note('tap', m);
   if (m > 1) {
     note('merge', m - 1, g); for (let k = 2, n = m / 2; n >= 1; k++, n /= 2) note('make', n, g, k);
@@ -188,7 +188,7 @@ function serve(k) {
   coinFx(k); S.co += o.co; S.xp += Math.ceil(o.co * 0.625); S.served++; snd(523, 659, 784); buzz(20);
   news.push(`+${o.co} Münzen`); note('serve', 1); note('earn', o.co); eventPoints(o);
   while (S.xp >= xpNeed()) { S.xp -= xpNeed(); S.lv++; S.gem += 3; news.push('Bonus fürs Bedienen: +3 Juwelen'); }
-  S.orders.splice(k, 1); cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
+  S.orders.splice(k, 1); if (!tutOn()) cardStep(); news.length = 0; changed(); return true; // Belohnungen kommen ohne Text
 }
 // Aeltere Spielstaende: doppelte und zu schwere Wuensche gehen, ausser es liegt schon fast Passendes auf der Theke
 function easeOrders() {
@@ -211,11 +211,12 @@ function easeGens() {
   if (S.daily && S.daily.j) S.daily.j.forEach(q => { if (!q.c || !gone(q.c)) return; const a = CHAINS[q.c], b = CHAINS.backen; q.t = q.x ? q.t.replace(a.items[q.l - 1][0], b.items[q.l - 1][0]) : q.t.replace(a.gen, b.gen); q.c = 'backen'; });
   news.push('Neue Maschinen kommen jetzt ab Level 20.' + (co ? ` +${co} Münzen für deine Waren.` : ''));
 }
-// Fertige Bestellungen stehen immer vorne, sonst bleibt die Reihenfolge
+// Alle Gaeste stehen rechts. Fertige gehen ganz an den rechten Rand, und die Reihe springt dorthin
 function readyFirst() {
-  const old = S.orders, ok = old.filter(ready); S.orders = [...ok, ...old.filter(o => !ok.includes(o))];
-  if (S.orders.some((o, i) => o !== old[i])) { rowX = 0; $('brow').scrollLeft = 0; }
+  const old = S.orders, ok = old.filter(ready); S.orders = [...old.filter(o => !ok.includes(o)), ...ok];
+  if (ok.some(o => !was.has(o))) { jump = true; rowX = 9999; } was = new Set(ok);
 }
+let was = new Set(), jump = false;
 // Die Gruppen wachsen und schrumpfen sanft: 2, 3, 4, 5, 4, 3, 2 ... mit wechselndem Hoch und Tief, nie im Sprung
 function nextSize() {
   if (S.up > 0 && S.grp >= S.hi) { S.up = -1; S.lo = rnd(3) ? 2 : 1; } else if (S.up < 0 && S.grp <= S.lo) { S.up = 1; S.hi = 4 + rnd(2); }
@@ -236,7 +237,9 @@ function build() {
   if (S.done && FREE.some(q => q[0] === S.done)) news.push(`Neu auf der Theke: ×${cap()}`);
   if (t.unlock) { S.gens.push(t.unlock); S.wait.push(t.unlock); }
   snd(392, 523, 659, 784, 1047); buzz(40); confetti(); changed(); drawBay(S.done - 1);
+  tutWait = tutOn() && !quiet; tutDraw();
   if (!quiet) setTimeout(() => talk(t.d, () => {
+    tutWait = false; tutDraw();
     if (t.unlock) box(`Neu: ${CHAINS[t.unlock].gen}`, `Steht ab jetzt auf deiner Theke. Antippen bringt neue Waren.`, [['board', 'Zur Theke'], ['close', 'Später']]);
     else if (chapter() > S.ch) nextChapter();
     else if (S.done === TASKS.length) box('Alle 200 Level geschafft!', 'Die Möwenbucht strahlt vom Hafen bis zu den Sternen. Bestellungen, Tagesaufgaben und Wochen-Events gehen immer weiter.', [['close', 'Schön!']]);
@@ -247,7 +250,7 @@ function changed() {
   menu = false;
   fillOrders(); readyFirst(); placeWaiting(); discover(); store();
   if (news.length) { toast(news.join('\n')); news.length = 0; }
-  if (!quiet) drawAll();
+  if (!quiet) { drawAll(); if (jump && view === 'board') { jump = false; const b = $('brow'); b.scrollLeft = 9999; rowX = b.scrollLeft; hint(); tutDraw(); } }
 }
 
 /* ---------- Anzeige ---------- */
@@ -389,6 +392,7 @@ function drawAll() {
   $('mul').hidden = view !== 'board'; $('mul').className = mult() > 1 ? 'an' : cap() < 2 ? 'zu' : ''; $('mul').innerHTML = cap() < 2 ? `${I.lock}×2` : `${I.en}×${mult()}`; $('mul').setAttribute('aria-label', cap() < 2 ? `×2 gibt es ab Level ${FREE[1][0] + 1}` : `Energie pro Tippen: ${mult()}, die Ware kommt mit Stufe ${Math.log2(mult()) + 1}`);
   $('nBay').classList.toggle('dot', view !== 'bay' && ((!!t && S.co >= t.cost) || cardDot()));
   $('nBoard').classList.toggle('dot', view !== 'board' && S.orders.some(ready));
+  tutDraw();
 }
 // Die Events haben kein eigenes Fenster: sie oeffnen sich ueber der Theke (oder Bucht) und fuehren dorthin zurueck
 let from = 'board';
@@ -399,6 +403,7 @@ function go(v) {
   $('nBay').classList.toggle('on', tab === 'bay'); $('nBoard').classList.toggle('on', tab === 'board');
   if (v === 'bay') drawBay(); else if (v === 'board') { drawOrders(); layout(); }
   drawAll();
+  if (v === 'bay' && tutOn() && !S.done && S.co >= TASKS[0].cost && !S.story) talk(INTRO, () => { S.story = 1; store(); tutDraw(); });
 }
 let toastT = 0;
 function toast(s) { if (quiet) return; const t = $('toast'); t.style.whiteSpace = 'pre-line'; t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1700 + (s.split('\n').length - 1) * 900); }
@@ -407,7 +412,7 @@ function box(h, txt, btns) {
 }
 function noEnergy() { if (!quiet) box('Keine Energie mehr', 'Jede Minute kommt 1 Energie dazu, auch wenn das Spiel geschlossen ist. Beim Bauen und bei den Events bekommst du auch etwas.', [['close', 'Alles klar']]); }
 let lines = null, li = 0, after = null;
-function talk(d, cb) { lines = d; li = 0; after = cb; say(); }
+function talk(d, cb) { lines = d; li = 0; after = cb; say(); tutDraw(); }
 function say() {
   const [w, t] = lines[li];
   $('dlg').innerHTML = `<div class="say"><div class="pic">${face(w, mood(t))}</div><b>${PEOPLE[w].n}</b><div>${t}</div><em>${li + 1 < lines.length ? 'Tippen für weiter' : 'Tippen zum Schließen'}</em></div>`; $('dlg').hidden = false;
@@ -735,6 +740,11 @@ function daily() {
 function settings() { box('Einstellungen', 'Das Spiel speichert automatisch.', [['close', 'Weiterspielen'], ['sound', S.sound ? 'Ton ist an' : 'Ton ist aus'], ['reset', 'Neu beginnen']]); }
 function act(a) {
   audio();
+  if (!S.intro) { // am Anfang geht nur der gezeigte Zug
+    if (a === 'start') { S.tut = 1; refresh(); store(); snd(523, 659, 784); buzz(20); go('board'); return; }
+    const s = tutStep(); if (!s || a !== s.act) return;
+    if (S.done) { S.intro = true; S.day = today(); refresh(); store(); }
+  }
   if (a === 'bay' || a === 'board' || a === 'extra') { $('modal').hidden = true; if (view !== a) { snd(500); go(a); } }
   else if (a === 'build') build();
   else if (a === 'sell') sell();
@@ -812,7 +822,7 @@ const G = $('grid');
 G.addEventListener('pointerdown', e => {
   audio(); idle = 0;
   if (D) { if (!e.isPrimary) return; D = null; drawBoard(); } // haengen gebliebene Beruehrung loesen
-  const i = at(e); if (i < 0) return;
+  const i = at(e); if (i < 0 || !tutMay(i)) return;
   D = { id: e.pointerId, i, x: e.clientX, y: e.clientY, moved: false };
   try { G.setPointerCapture(e.pointerId); } catch (err) { /* egal */ }
 });
@@ -828,8 +838,8 @@ G.addEventListener('pointermove', e => {
 G.addEventListener('pointerup', e => {
   if (!D || e.pointerId !== D.id) return;
   const d = D, q = S.b[d.i]; D = null; idle = 0;
-  if (d.moved) { const j = at(e); if (j < 0 || !move(d.i, j)) { drawBoard(); drawInfo(); } return; }
-  menu = !!q && !q.g && !(menu && sel === d.i); sel = q && (menu || q.g) ? d.i : -1;
+  if (d.moved) { const j = at(e); if (j < 0 || !tutMay(j) || !move(d.i, j)) { drawBoard(); drawInfo(); } return; }
+  menu = S.intro && !!q && !q.g && !(menu && sel === d.i); sel = q && (menu || q.g) ? d.i : -1;
   if (q && q.g && produce(d.i)) return;
   drawBoard(); drawInfo();
 });
@@ -842,9 +852,9 @@ function pair() {
 setInterval(() => {
   if (quiet || document.hidden) return;
   drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
-  if (view === 'board' && !D && ++idle % 6 === 0) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
+  if (view === 'board' && S.intro && !D && ++idle % 6 === 0) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
 }, 1000);
-addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); });
+addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); tutDraw(); });
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (ac) ac.suspend(); } else { if (ac) ac.resume(); if (S.intro) daily(); drawAll(); } });
 // Zurueck-Taste von Android: true = im Spiel behandelt, false = App verlassen
@@ -855,9 +865,41 @@ window.onNativeBack = () => {
   if (view !== 'bay') { go('bay'); return true; }
   return false;
 };
+/* ---------- Startbild und Anleitung in den ersten Zuegen ----------
+   Der naechste Zug ergibt sich immer aus dem Spielstand. So geht es auch nach dem Schliessen richtig weiter */
+var tutWait = false, tutKey = '';
+function tutOn() { return !!S.tut && !S.intro; }
+function tutStep() {
+  if (!tutOn() || tutWait) return null;
+  if (S.done) return { act: 'board', at: 'nBoard', t: 'Geschafft! Auf der Theke warten schon neue Gäste.' };
+  if (S.co >= TASKS[0].cost) return view === 'bay' ? { act: 'build', at: 'task', t: 'Tippe auf Bauen. Dann wird das Dach repariert!' } : { act: 'bay', at: 'nBay', t: 'Genug Münzen! Tippe auf Bucht, dort bauen wir das Café auf.' };
+  if (view !== 'board') return { act: 'board', at: 'nBoard', t: 'Tippe auf Theke. Dort warten die Gäste.' };
+  const k = S.orders.findIndex(ready); if (k >= 0) return { act: 'serve-' + k, order: k, t: 'Super, genau das wurde bestellt! Tippe auf Servieren.' };
+  const [c, l] = S.orders[0].i[0], p = S.b.flatMap((q, i) => q && !q.x && !q.g && q.c === c && q.l === l - 1 ? [i] : []);
+  if (p.length > 1) return { cells: p.slice(0, 2), t: 'Ziehe die zwei gleichen Waren aufeinander. Daraus wird etwas Besseres!' };
+  return { cells: [S.b.findIndex(q => q && q.g === c)], t: `Tippe auf ${c === 'backen' ? 'den Backofen' : 'die Kaffeemaschine'}. Hier kommen neue Waren heraus.` };
+}
+function tutMay(i) { if (S.intro) return true; const s = tutStep(); return !!s && !!s.cells && s.cells.includes(i); }
+const HAND = (p => `<svg viewBox="0 0 60 68"><g fill="#4b3350" stroke="#4b3350" stroke-width="5" stroke-linejoin="round">${p}</g><g fill="#fff6e8">${p}</g><path d="M31 34v9M40 36v8" stroke="#4b3350" stroke-width="2" stroke-linecap="round"/><path d="M18 58h28v8H18z" fill="#e4405a"/></svg>`)('<rect x="13" y="4" width="11" height="40" rx="5.500"/><path d="M14 30h30q8 0 8 8v8q0 14-14 14H26Q16 60 11 50L4 39q-1-5 5-5l5 5z"/>');
+function tutDraw() {
+  if (quiet) return;
+  const el = $('tut'), first = !S.intro && !S.tut; $('start').hidden = !first; document.body.classList.toggle('tut', !S.intro); document.body.classList.toggle('first', first);
+  const s = lines || !$('modal').hidden ? null : tutStep(); el.hidden = !s; if (!s) { tutKey = ''; return; }
+  const G0 = area($('grid')), R0 = s.cells ? s.cells.map(i => ({ left: G0.left + i % COLS * cw, top: G0.top + (i / COLS | 0) * cell, width: cw, height: cell }))
+    : [area(s.order !== undefined ? $('orders').children[s.order] : s.at === 'task' ? $('task').querySelector('.btn') || $('task') : $(s.at))];
+  const nav = !!s.at && s.at !== 'task', low = HH - area(view === 'bay' && s.at === 'task' ? $('task') : document.querySelector('nav')).top + (nav ? 66 : 12);
+  const key = JSON.stringify([s, R0, low]); if (key === tutKey) return; tutKey = key;
+  el.innerHTML = R0.map(r => `<u style="left:${r.left - 3}px;top:${r.top - 3}px;width:${r.width + 6}px;height:${r.height + 6}px"></u>`).join('') + `<div class="tip" style="bottom:${low}px"><span>${face('jule', 'froh')}</span><p>${s.t}</p></div><i>${HAND}</i>`;
+  const P = R0.map(r => [r.left + r.width / 2 - 12, r.top + r.height * (s.order !== undefined ? 0.93 : nav ? 0.12 : 0.55) - 3]), h = el.querySelector('i'), T = (q, z) => `translate(${q[0]}px,${q[1]}px) scale(${z})${nav ? ' rotate(180deg)' : ''}`;
+  h.style.transform = T(P[0], 1);
+  if (P[1]) h.animate([{ transform: T(P[0], 1.12), opacity: 0 }, { transform: T(P[0], 1.12), opacity: 1, offset: 0.12 }, { transform: T(P[0], 1), offset: 0.25 }, { transform: T(P[1], 1), offset: 0.72 }, { transform: T(P[1], 1.12), opacity: 1, offset: 0.88 }, { transform: T(P[1], 1.12), opacity: 0 }], { duration: 2000, iterations: Infinity, easing: 'ease-in-out' });
+  else if (!calm) h.animate([{ transform: T([P[0][0] + 5, P[0][1] + 9], 1.1) }, { transform: T(P[0], 1) }, { transform: T([P[0][0] + 5, P[0][1] + 9], 1.1) }], { duration: 950, iterations: Infinity, easing: 'ease-in-out' });
+}
+G.addEventListener('pointerdown', () => { if (D) $('tut').classList.add('zieh'); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => $('tut').classList.remove('zieh'));
 function start() {
-  go('bay');
-  if (!S.intro) talk(INTRO, () => { S.intro = true; S.day = today(); refresh(); store(); go('board'); box('So geht es', 'Tippe auf Kaffeemaschine oder Backofen. Ziehe gleiche Waren aufeinander. Bringe den Kunden, was sie möchten.', [['close', 'Los geht es']]); }); else daily();
+  go(tutOn() && !S.done && S.co < TASKS[0].cost ? 'board' : 'bay');
+  if (S.intro) daily();
 }
 S = load(); easeGens(); easeOrders(); fillOrders(); readyFirst(); refreshCards(); start();
 
