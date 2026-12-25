@@ -1645,6 +1645,97 @@ function garten(done) {
   return M;
 }
 
+/* ---------- Das Schwimmbad ---------- */
+const PLANSCH = [-3.1, 3.05, 1.35, 1.0];
+function badHoehe(x, z) {
+  const e = pow(pow(abs(x) / 7.4, 4) + pow(abs(z + 2.6) / 9.9, 4), 0.25) + 0.012 * sin(x * 1.3 + z), d = max(abs(x) - 3, abs(z + 1) - 2);
+  return mix(1.0, -1.5, step(0.85, 1.12, e)) - 0.75 * step(0.12, -0.12, d) - 0.5 * step(1.03, 0.88, Math.hypot((x - PLANSCH[0]) / PLANSCH[2], (z - PLANSCH[1]) / PLANSCH[3]));
+}
+function bad(done) {
+  const M = new Modell(), has = i => done > i, R = zufall(5757), { W, boden, fels, busch, kette, birne, laterne, moewe, palme, schirmAn } = kit(M, R, badHoehe);
+  M.schild = 'Schwimmbad'; M.hoehe = badHoehe; M.kamera = { ziel: [0.15, 0.4, -1.8], hoehe: 25.6, breit: 13.3, dreh: 0.2 };
+  const [kx, kz, ka, kb] = PLANSCH, S1 = rgb('#f8e2ab'), SN = rgb('#d9b173'), GR = rgb('#8fd05f'), G2 = rgb('#76c050'), FU = rgb(has(0) ? '#d9c6a4' : '#8d8266'), FE = rgb('#a9978c');
+  M.add(flaeche(150, 200, (u, v) => { const x = (u - 0.5) * 18, z = -16 + v * 25; return [x, badHoehe(x, z), z]; }), at(0, 0, 0), (p, n) => {
+    const f = 0.5 + 0.5 * sin(p[0] * 1.9 + p[2]) * sin(p[2] * 1.3), t = step(0.6, 0.8, p[1] + 0.05 * sin(p[0] * 3)), pl = step(5.8, 5.6, abs(p[0])) * step(-8.8, -8.6, p[2]) * step(4.7, 4.5, p[2]);
+    return S1.map((a, i) => mix(mix(mix(mix(a, SN[i], step(0.16, 0, p[1])), mix(GR[i], G2[i], f), t), FU[i], pl), FE[i], step(0.86, 0.66, n[1]) * step(-4, -6, p[2])));
+  });
+  // Fliesen: jede ein einzelnes Viereck
+  const TF = (has(0) ? ['#fff6e6', '#f7e8cf', '#fdeedb'] : ['#b9ab8c', '#a79a7c', '#9a9273', '#c0b08e']).map(rgb), TB = rgb(has(0) ? '#9fe0e4' : '#8fa39a');
+  for (let i = 0; i < 23; i++) for (let k = 0; k < 26; k++) { const x = -5.5 + i * 0.5, z = -8.25 + k * 0.5; if ((abs(x) < 3.1 && z > -3 && z < 1) || Math.hypot((x - kx) / ka, (z - kz) / kb) < 1.1 || (!has(0) && R() < 0.1)) continue; const q = 0.232, y = 1.0 + (has(0) ? 0.012 : 0.01 + R() * 0.03), rand = i === 0 || i === 22 || k === 25 || k === 0, f = rand && (i + k) % 2 ? TB : TF[floor(R() * TF.length)]; M.add({ P: [[-q, 0, -q], [q, 0, -q], [q, 0, q], [-q, 0, q]], N: Array(4).fill([0, 1, 0]), I: [0, 1, 2, 0, 2, 3] }, at(x, y, z).ry(has(0) ? 0 : (R() - 0.5) * 0.12), () => f, { glanz: has(0) ? 0.35 : 0 }); }
+  const halm = (x, z, h) => { const b = boden(x, z); for (let k = 0; k < 6; k++) M.add(dreh([[0.024, 0], [0, h * (0.6 + R() * 0.6)]], 5), b.ry(k + R()).rz(0.1 + R() * 0.45), W(['#8f9a45', '#a7a552', '#6f8a3c'])); };
+  if (!has(0)) for (let i = 0; i < 42; i++) { const x = (R() - 0.5) * 11, z = -8 + R() * 12.8; if (abs(x) < 3.4 && z > -3.4 && z < 1.4) continue; halm(x, z, 0.42); }
+  if (!has(0)) for (const [x, z] of [[-4.6, 0.6], [1.0, 2.4], [4.3, 3.5], [-1.6, -4.6], [4.9, -0.6]]) for (let k = 0; k < 4; k++) M.add(steine[k % 3], boden(x + (R() - 0.5) * 0.6, z + (R() - 0.5) * 0.5).s(0.1 + R() * 0.14), '#a59b8c');
+  for (const [x, z, q] of [[-6.0, 4.6, 0.5], [6.2, 4.2, 0.6], [6.7, -7.6, 0.8], [-6.7, -7.4, 0.7], [2.6, -12.3, 0.7], [-2.4, -12.3, 0.8]]) fels(x, z, q);
+  [[-5.2, -9.6, 1.2], [-3.6, -10, 1.3], [-1.9, -9.9, 1.1], [-0.2, -10.1, 1.3], [1.6, -9.9, 1.15], [3.3, -10, 1.3], [5.0, -9.6, 1.2]].forEach(q => busch(...q));
+  const wasserF = (cx, cz, f) => p => { const x = p[0] - cx, z = p[2] - cz, l = pow(abs(sin(x * 3.6 + sin(z * 4.3) * 0.9) * sin(z * 4.0 + sin(x * 3.4) * 0.9)), 0.35); return rgb(f).map((a, i) => mix(a, [0.6, 0.96, 1][i], 0.55 * (1 - l))); };
+
+  /* Grosses Becken */
+  { const n = 25; const f = has(1) ? ['#ffffff', '#e2f6f8'] : ['#b3a997', '#a1977f']; for (let i = 0; i < 13; i++) for (const e of [-1, 1]) M.add(kasten(0.49, 0.15, 0.36, 0.05), at(-3 + i * 0.5, 0.97, -1 + e * 2.1).ry(has(1) ? 0 : (R() - 0.5) * 0.12), f[i % 2]); for (let i = 0; i < 9; i++) for (const e of [-1, 1]) M.add(kasten(0.36, 0.15, 0.49, 0.05), at(e * 3.1, 0.972, -3 + i * 0.5).ry(has(1) ? 0 : (R() - 0.5) * 0.12), f[i % 2]);
+    if (has(1)) { M.add(flaeche(90, 60, (u, v) => [(u - 0.5) * 6, 0, (v - 0.5) * 4]), at(0, 0.88, -1), wasserF(0, -1, '#19b2e0'), { hell: 0.25, glanz: 1 }); for (const z of [-2, -1, 0]) { M.add(stab(0.012, 5.9, 5), at(-2.95, 0.9, z).rz(-PI / 2), '#ffffff'); for (let i = 0; i < 24; i++) M.add(KL, at(-2.85 + i * 0.248, 0.9, z).s(0.085, 0.055, 0.055), i % 6 < 3 ? '#ff5a52' : '#ffffff'); }
+      for (const e of [-1, 1]) { const m = at(-2.95, 0.95, 0.35 + e * 0.18); M.add(stab(0.026, 0.5, 6), m.t(-0.22, 0, 0), '#e8eef2', { glanz: 1 }); M.add(stab(0.026, 0.62, 6), m.t(0.12, -0.12, 0), '#e8eef2', { glanz: 1 }); M.add(kasten(0.4, 0.05, 0.05, 0.02), m.t(-0.05, 0.48, 0), '#e8eef2', { glanz: 1 }); } }
+    else { M.add(flaeche(30, 20, (u, v) => [(u - 0.5) * 6, 0, (v - 0.5) * 4]), at(0, 0.42, -1), p => rgb('#6d7a4c').map((a, i) => mix(a, rgb('#8b7f58')[i], 0.5 + 0.5 * sin(p[0] * 1.7) * sin(p[2] * 2.2)))); for (let i = 0; i < 14; i++) M.add(i % 3 ? KL : steine[1], at((R() - 0.5) * 5.2, 0.45, -1 + (R() - 0.5) * 3.2).s(0.2, 0.06 + (i % 3 ? 0 : 0.12), 0.16), i % 3 ? '#a3873f' : '#938a78'); M.add(kasten(1.8, 0.09, 0.22, 0.02), at(0.8, 0.46, -0.6).ry(0.5).rz(0.08), '#8a6a4c'); } }
+
+  /* Umkleiden */
+  [['#ff7d8c', -4.05], ['#ffcf3d', -2.95], ['#45c3dc', -1.85]].forEach(([f, x], i) => { const m = at(x, 1.0, -7.1); if (has(2)) { M.add(kasten(1.0, 1.55, 1.1, 0.05), m, f); for (let k = 0; k < 4; k++) M.add(kasten(0.02, 1.45, 0.04, 0.005), m.t(-0.36 + k * 0.24, 0.05, 0.55), '#ffffff'); M.add(platte([[-0.5, 0], [0.5, 0], [0, 0.48]], 1.08), m.t(0, 1.5, 0), f); for (const e of [-1, 1]) M.add(kasten(0.86, 0.1, 1.34, 0.03), m.t(0, 2.1, 0).rz(-e * 0.765).t(e * 0.38, 0, 0), '#ffffff'); M.add(kasten(0.6, 1.2, 0.08, 0.03), m.t(0, 0, 0.55), '#ffffff'); for (let k = 0; k < 6; k++) M.add(kasten(0.46, 0.08, 0.05, 0.01), m.t(0, 0.22 + k * 0.14, 0.59).rx(0.4), f); M.add(KL, m.t(0.22, 0.58, 0.62).s(0.045), '#ffc93f', { glanz: 1 }); M.add(dreh([[0, 0], [0.14, 0], [0.14, 0.03], [0, 0.03]], 18), m.t(0, 1.68, 0.55).rx(PI / 2), '#ffffff'); }
+    else { M.add(kasten(1.0, 0.12, 1.1, 0.03), m, '#a3978a'); M.add(kasten(1.0, [1.1, 0.7, 1.3][i], 0.1, 0.02), m.t(0, 0.05, -0.5), '#a89a86'); M.add(kasten(0.1, [0.8, 1.1, 0.5][i], 1.0, 0.02), m.t(-0.45, 0.05, 0), '#9c8f7d'); M.add(kasten(0.14, 1.5, 0.08, 0.02), m.t(0.3, 0.12, 0.4).rz(0.9 - i * 0.7).rx(0.2), '#8a6a4c'); } });
+
+  /* Kassenhaeuschen */
+  { const m = at(2.0, 1.0, -7.0), w = 2.3, d = 1.7, h = 1.55; if (has(3)) { M.add(kasten(w + 0.15, 0.14, d + 0.15, 0.03), m, '#d9cbb8'); M.add(kasten(w, h, d, 0.05), m.t(0, 0.1, 0), '#ffffff'); for (const y of [0.16, 0.36]) M.add(kasten(w + 0.03, 0.1, d + 0.03, 0.03), m.t(0, y, 0), '#38b3cf'); const y0 = h + 0.08; for (let q = 0; q < 6; q++) { const t = q / 6; M.add(kasten((w + 0.55) * (1 - t) + 0.12, 0.2, (d + 0.55) * (1 - t) + 0.12, 0.07), m.t(0, y0 + q * 0.14, 0), q % 2 ? '#2b97b8' : '#35a9ca'); } M.add(KL, m.t(0, y0 + 0.98, 0).s(0.13), '#ffc93f', { glanz: 0.8 });
+      M.add(kasten(1.15, 0.72, 0.1, 0.04), m.t(-0.4, 0.66, d / 2), '#38b3cf'); M.add(kasten(0.98, 0.56, 0.1, 0.02), m.t(-0.4, 0.74, d / 2 + 0.03), '#ffd873', { hell: 0.6 }); M.add(kasten(1.3, 0.08, 0.4, 0.03), m.t(-0.4, 0.62, d / 2 + 0.16), '#e2a566'); M.add(kasten(0.55, 1.15, 0.1, 0.03), m.t(0.72, 0.1, d / 2 + 0.01), '#ffcf3d'); M.add(KL, m.t(0.55, 0.65, d / 2 + 0.08).s(0.04), '#ffffff', { glanz: 1 });
+      for (let i = 0; i < 7; i++) M.add(flaeche(1, 4, (u, v) => [(u - 0.5) * 0.19, 0.22 * (1 - v * v), v * 0.42]), m.t(-0.97 + i * 0.19, 1.3, d / 2), i % 2 ? '#ffffff' : '#ff5a52');
+      const q = m.t(0, y0 + 0.2, d / 2 + 0.24).rx(-0.12); M.add(kasten(2.3, 0.5, 0.12, 0.05), q, '#ffcf5a'); M.add(kasten(2.18, 0.4, 0.12, 0.04), q.t(0, 0.05, 0.03), '#e4405a'); M.add({ P: [[-1.05, 0.07, 0.1], [1.05, 0.07, 0.1], [1.05, 0.42, 0.1], [-1.05, 0.42, 0.1]], N: Array(4).fill([0, 0, 1]), I: [0, 1, 2, 0, 2, 3] }, q, '#e4405a', { uv: p => [(p[0] + 1.05) / 2.1, 1 - (p[1] - 0.07) / 0.35] }); }
+    else { M.add(kasten(w + 0.15, 0.14, d + 0.15, 0.03), m, '#a89c90'); M.add(kasten(w, 0.9, 0.14, 0.03), m.t(0, 0.1, -d / 2), '#b1a692'); M.add(kasten(0.14, 1.3, d, 0.03), m.t(-w / 2, 0.1, 0), '#a89c88'); M.add(kasten(0.6, 0.6, 0.14, 0.03), m.t(-0.8, 0.1, d / 2), '#b1a692'); M.add(kasten(0.5, 1.0, 0.14, 0.03), m.t(0.9, 0.1, d / 2), '#a89c88'); for (const [x, k, r] of [[-0.3, 1.0, 0.3], [0.5, -0.9, -0.3]]) M.add(kasten(0.13, 2.0, 0.1, 0.02), m.t(x, 0.25, 0.1).ry(r).rz(k), '#8a6a4c'); } }
+
+  /* Sprungturm */
+  { const m = at(-0.7, 1.0, -4.05), P = has(4) ? '#5f8fb0' : '#9a9088', hh = has(4) ? [2.75, 2.75, 2.75, 2.75] : [1.5, 0.8, 1.9, 1.1]; [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]].forEach(([x, z], i) => M.add(stab(0.055, hh[i], 9), m.t(x, 0, z).rz(has(4) ? 0 : (R() - 0.5) * 0.2), P)); M.add(kasten(1.1, 0.14, 1.1, 0.04), m.t(0, -0.02, 0), has(4) ? '#ffffff' : '#a89d90');
+    if (has(4)) { for (const [y, f, l] of [[1.35, '#ffcf3d', 1.75], [2.75, '#ff6072', 1.95]]) { M.add(kasten(0.98, 0.09, 0.98, 0.03), m.t(0, y, 0), '#ffffff'); M.add(kasten(0.5, 0.08, l, 0.03), m.t(y < 2 ? 0.1 : -0.05, y + 0.08, 0.35 + l / 2 - 0.3), f); for (const e of [-1, 1]) { M.add(kasten(0.05, 0.05, 0.98, 0.02), m.t(e * 0.46, y + 0.6, 0), P); for (const z of [-0.46, 0, 0.46]) M.add(stab(0.025, 0.55, 6), m.t(e * 0.46, y + 0.08, z), P); } M.add(kasten(0.96, 0.05, 0.05, 0.02), m.t(0, y + 0.6, -0.46), P); } for (let i = 0; i < 13; i++) M.add(kasten(0.36, 0.05, 0.07, 0.02), m.t(0, 0.12 + i * 0.21, -0.5), '#ffffff'); for (const e of [-1, 1]) for (let i = 0; i < 2; i++) M.add(kasten(0.04, 1.5, 0.04, 0.01), m.t(e * 0.36, i * 1.38 + 0.02, 0).rx(i % 2 ? 0.5 : -0.5), P); }
+    else M.add(kasten(0.4, 0.07, 1.5, 0.02), m.t(1.1, 0.05, 0.1).ry(0.7), '#a5917a'); }
+
+  /* Riesenrutsche */
+  { const Q = [[4.3, 4.0, -5.6], [4.4, 3.9, -5.1], [5.3, 3.6, -4.4], [5.3, 3.2, -3.1], [4.3, 2.8, -2.6], [3.6, 2.45, -3.4], [4.1, 2.1, -4.4], [5.1, 1.8, -3.9], [5.3, 1.6, -2.5], [4.6, 1.42, -1.4], [3.5, 1.28, -1.0], [2.5, 1.1, -0.95], [1.9, 1.0, -0.95]], n = Q.length - 3;
+    const C = t => { const k = min(floor(t * n), n - 1), f = t * n - k, [a, b, c, d] = [0, 1, 2, 3].map(j => Q[k + j]); return [0, 1, 2].map(i => 0.5 * (2 * b[i] + (c[i] - a[i]) * f + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * f * f + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * f * f * f)); };
+    const quer = t => { const a = C(max(0, t - 0.004)), b = C(min(1, t + 0.004)), d = norm([b[0] - a[0], 0, b[2] - a[2]]); return [-d[2], 0, d[0]]; }, rohr = (r, hoch) => (u, v) => { const p = C(v), q = quer(v), a = -0.35 + u * (PI + 0.7); return [p[0] + q[0] * cos(a) * r, p[1] + hoch - sin(a) * r, p[2] + q[2] * cos(a) * r]; };
+    if (has(5)) { M.add(flaeche(14, 150, rohr(0.4, 0.3)), at(0, 0, 0), '#ff8a2f', { glanz: 0.8 }); M.add(flaeche(12, 150, rohr(0.36, 0.3)), at(0, 0, 0), '#ffb45c', { glanz: 0.9 }); M.add(flaeche(4, 150, (u, v) => { const p = C(v), q = quer(v), w = (u - 0.5) * 0.44; return [p[0] + q[0] * w, p[1] + 0.03, p[2] + q[2] * w]; }), at(0, 0, 0), '#7fdcf2', { hell: 0.3, glanz: 1 });
+      for (const t of [0.13, 0.27, 0.42, 0.55, 0.68, 0.8]) { const p = C(t); M.add(stab(0.06, max(0.1, p[1] - 1.1), 9), at(p[0], 1.0, p[2]), '#ffffff'); M.add(dreh([[0.16, 0], [0.16, 0.06], [0.06, 0.1]], 12), at(p[0], 1.0, p[2]), '#5f8fb0'); }
+      const m = at(4.3, 1.0, -5.75); for (const a of [-1, 1]) for (const b of [-1, 1]) M.add(stab(0.055, 3.6, 8), m.t(a * 0.42, 0, b * 0.42), '#ffffff'); M.add(kasten(1.0, 0.1, 1.0, 0.03), m.t(0, 2.82, 0), '#35a9ca'); for (let i = 0; i < 12; i++) M.add(kasten(0.55, 0.06, 0.16, 0.02), m.t(0, 0.2 + i * 0.22, 0.75 - i * 0.03), '#ffffff'); for (const e of [-1, 1]) M.add(kasten(0.05, 2.75, 0.05, 0.02), m.t(e * 0.28, 0, 0.8).rx(-0.12), '#5f8fb0'); M.add(dreh([[0.78, 3.55], [0.8, 3.62], [0, 4.2]], 4), m.ry(PI / 4), '#ff5a52'); M.add(KL, m.t(0, 4.24, 0).s(0.09), '#ffc93f');
+      for (let i = 0; i < 12; i++) M.add(KL, at(2.4 + (R() - 0.5) * 0.6, 0.92 + R() * 0.22, -0.95 + (R() - 0.5) * 0.7).s(0.05 + R() * 0.05), '#e6fbff', { hell: 0.4 }); }
+    else { for (const [x, z, h, k] of [[5.2, -4.2, 1.6, 0.1], [4.2, -2.7, 0.9, -0.15], [4.4, -5.4, 2.1, 0.05], [5.3, -2.4, 0.6, 0.2]]) M.add(stab(0.06, h, 8), at(x, 1.0, z).rz(k), '#9a9088'); M.add(flaeche(10, 20, (u, v) => { const a = u * PI, b = v * 1.8; return [(1.2 + cos(a) * 0.38) * cos(b), 0.36 - sin(a) * 0.36, (1.2 + cos(a) * 0.38) * sin(b)]; }), at(4.0, 1.02, -4.4).rz(0.08), '#b88a66'); M.add(kasten(0.13, 0.1, 1.5, 0.02), at(4.7, 1.02, -1.6).ry(0.8), '#8a6a4c'); } }
+
+  /* Kinderbecken */
+  { const P = at(kx, 1.0, kz), ok = has(6); for (let i = 0; i < 24; i++) { const w = i / 24 * 2 * PI; M.add(kasten(0.4, 0.15, 0.32, 0.06), P.t(cos(w) * ka * 1.05, -0.03, sin(w) * kb * 1.06).ry(-atan2(sin(w) * ka, cos(w) * kb) + PI / 2), ok ? ['#ffcf3d', '#ffffff'][i % 2] : W(['#b3a997', '#a1977f'])); }
+    M.add(flaeche(48, 14, (u, v) => { const w = u * 2 * PI; return [cos(w) * v * ka, 0, sin(w) * v * kb]; }), P.t(0, ok ? -0.08 : -0.36, 0), ok ? wasserF(kx, kz, '#35c6e8') : () => rgb('#7a7f52'), ok ? { hell: 0.25, glanz: 1 } : {});
+    if (ok) { const m = P.t(-0.15, -0.2, -0.15); M.add(dreh([[0.12, 0], [0.09, 0.75], [0.16, 0.85]], 14), m, '#ffffff'); M.add(dreh([[0, 0.82], [0.52, 0.8], [0.5, 0.93], [0.3, 1.12], [0, 1.2]], 26), m, '#ff5a6d'); for (let i = 0; i < 7; i++) M.add(KL, m.ry(i * 0.9).t(i % 2 ? 0.4 : 0.22, i % 2 ? 1.02 : 1.14, 0).s(0.075, 0.03, 0.075), '#ffffff'); for (let k = 0; k < 14; k++) for (let i = 0; i < 4; i++) M.add(KL, m.ry(k * PI / 7).t(0.52 + i * 0.01, 0.78 - i * 0.17, 0).s(0.02, 0.06, 0.02), '#d8f7ff', { hell: 0.5 }); const b = P.t(0.7, 0.05, 0.35); M.add(K, b.s(0.17), '#ffffff'); M.add(K, b.s(0.172, 0.172, 0.08), '#ff5a52'); M.add(K, b.s(0.08, 0.173, 0.172), '#3fa9e0'); }
+    else for (let i = 0; i < 6; i++) halm(kx + (R() - 0.5) * 1.8, kz + (R() - 0.5), 0.5); }
+
+  /* Palmen */
+  for (const [x, z, s, r] of [[-5.1, -4.6, 0.9, 0.5], [5.2, 1.1, 0.85, 2.8], [0.1, -7.5, 0.95, 0.3]]) if (has(7)) { palme(x, z, s, r); for (let i = 0; i < 9; i++) { const w = i / 9 * 2 * PI; M.add(kasten(0.26, 0.2, 0.17, 0.06), boden(x + cos(w) * 0.42, z + sin(w) * 0.42).ry(-w + PI / 2), i % 2 ? '#ffffff' : '#ffcf3d'); } } else M.add(dreh([[0.24, -0.1], [0.19, 0.35], [0.1, 0.4], [0, 0.34]], 11), boden(x, z), '#8f745c');
+
+  /* Liegen und Schirme */
+  [[1.45, 2.85, '#ff7d8c'], [2.85, 2.85, '#ffcf3d'], [4.25, 2.85, '#2fb3bb']].forEach(([x, z, f], i) => { const m = boden(x, z).ry(PI); if (has(8)) { for (const e of [-1, 1]) { M.add(kasten(0.06, 0.07, 1.25, 0.02), m.t(e * 0.3, 0.25, 0.05), '#ffffff'); for (const q of [-0.45, 0.55]) M.add(stab(0.03, 0.27, 6), m.t(e * 0.3, 0, q), '#ffffff'); } M.add(kasten(0.6, 0.1, 0.92, 0.05), m.t(0, 0.3, 0.2), f); const l = m.t(0, 0.33, -0.2).rx(0.85); M.add(kasten(0.6, 0.1, 0.66, 0.05), l.t(0, 0, -0.33), f); M.add(kasten(0.4, 0.1, 0.2, 0.05), l.t(0, 0.09, -0.5), '#ffffff'); } else if (i !== 1) { M.add(kasten(0.6, 0.07, 1.1, 0.02), m.ry(0.4 * i - 0.2).rz(0.16), '#9a8b78'); M.add(kasten(0.1, 0.07, 1.0, 0.02), m.t(0.3, 0.1, 0).ry(0.9), '#8a7864'); } });
+  if (has(9)) { schirmAn(boden(2.2, 3.75), '#ff5a6d', '#ffffff', 0.55); schirmAn(boden(3.6, 3.75), '#35b9d3', '#ffffff', 0.55); }
+
+  /* Dusche, Rettungsturm */
+  { const m = boden(-4.25, 1.25); M.add(kasten(0.9, 0.08, 0.9, 0.03), m, has(10) ? '#9fe0e4' : '#a59b8a'); if (has(10)) { M.add(stab(0.05, 1.75, 9), m.t(-0.25, 0, -0.25), '#dfe8ee', { glanz: 1 }); M.add(kasten(0.55, 0.06, 0.06, 0.02), m.t(-0.02, 1.72, -0.25), '#dfe8ee', { glanz: 1 }); M.add(dreh([[0.2, 0], [0.17, 0.06], [0.04, 0.1], [0, 0.1]], 16), m.t(0.22, 1.6, -0.25), '#dfe8ee', { glanz: 1 }); for (let k = 0; k < 6; k++) for (let i = 0; i < 5; i++) M.add(KL, m.t(0.22 + cos(k * 1.05) * 0.12, 1.5 - i * 0.27 - (k % 2) * 0.12, -0.25 + sin(k * 1.05) * 0.12).s(0.02, 0.075, 0.02), '#a5e6fa', { hell: 0.5 }); M.add(KL, m.t(-0.18, 1.0, -0.2).s(0.06), '#ff5a52'); } else { M.add(stab(0.05, 0.8, 8), m.t(-0.25, 0, -0.25).rz(-0.25), '#9a9088'); } }
+  { const m = boden(-4.15, -1.3); if (has(11)) { for (const a of [-1, 1]) for (const b of [-1, 1]) M.add(kasten(0.09, 1.35, 0.09, 0.02), m.t(a * 0.46, 0, b * 0.42).rz(a * 0.1).rx(-b * 0.08), '#ffffff'); M.add(kasten(1.0, 0.1, 0.95, 0.03), m.t(0, 1.28, 0), '#ff5a52'); M.add(kasten(0.72, 0.68, 0.62, 0.04), m.t(0, 1.38, -0.12), '#ffffff'); M.add(kasten(0.5, 0.34, 0.08, 0.02), m.t(0, 1.58, 0.18), '#9fdcec', { glanz: 1 }); M.add(dreh([[0.68, 2.04], [0.66, 2.1], [0, 2.52]], 4), m.ry(PI / 4), '#ff5a52'); for (let i = 0; i < 6; i++) M.add(kasten(0.4, 0.05, 0.08, 0.02), m.t(0, 0.18 + i * 0.2, 0.62 - i * 0.03), '#ffffff'); for (const e of [-1, 1]) M.add(kasten(0.05, 1.32, 0.05, 0.02), m.t(e * 0.22, 0, 0.66).rx(-0.12), '#ffffff'); M.add(stab(0.02, 0.6, 5), m.t(0, 2.48, 0), '#ffffff'); M.add(platte([[0, 0], [0.4, 0.12], [0, 0.25]], 0.02), m.t(0.02, 2.8, 0), '#ffcf3d');
+      for (let i = 0; i < 12; i++) M.add(flaeche(3, 8, (u, v) => { const w = (i + u) / 12 * 2 * PI, b = v * 2 * PI, r = 0.17 + 0.06 * cos(b); return [cos(w) * r, sin(w) * r, 0.06 * sin(b)]; }), m.t(0.5, 0.95, 0.5), i % 6 < 3 ? '#ff5a52' : '#ffffff'); } else { M.add(kasten(0.1, 1.1, 0.1, 0.02), m.t(-0.4, 0, 0).rz(0.15), '#8d7a68'); M.add(kasten(0.1, 0.7, 0.1, 0.02), m.t(0.4, 0, 0.2).rz(-0.3), '#8d7a68'); M.add(kasten(1.2, 0.09, 0.2, 0.02), m.t(0, 0.02, 0.4).ry(0.4), '#988471'); } }
+
+  /* Pommesbude */
+  { const E = boden(-0.35, 3.75).ry(0.12); if (has(12)) { M.add(kasten(1.6, 0.85, 1.0, 0.06), E, '#fff4dd'); for (let i = 0; i < 5; i++) M.add(kasten(0.16, 0.74, 0.05, 0.02), E.t(-0.62 + i * 0.31, 0.05, 0.5), i % 2 ? '#ffcf3d' : '#ff5a52'); M.add(kasten(1.78, 0.09, 1.2, 0.03), E.t(0, 0.86, 0.04), '#d9935a'); const box = (m, s) => { M.add(dreh([[0.1, 0], [0.14, 0.2], [0, 0.18]], 4), m.s(s).ry(PI / 4), '#ff4b45'); for (let i = 0; i < 9; i++) M.add(kasten(0.035, 0.22, 0.035, 0.008), m.s(s).t((i % 3 - 1) * 0.06, 0.12, (floor(i / 3) - 1) * 0.05).rz((R() - 0.5) * 0.4), i % 2 ? '#ffd23f' : '#ffc02a'); }; box(E.t(-0.45, 0.95, 0.35), 1); box(E.t(0.42, 0.95, 0.35), 1); M.add(dreh([[0.06, 0], [0.06, 0.2], [0.02, 0.28], [0, 0.28]], 10), E.t(0.05, 0.95, 0.4), '#ff3f3a'); M.add(dreh([[0.06, 0], [0.06, 0.2], [0.02, 0.28], [0, 0.28]], 10), E.t(-0.12, 0.95, 0.4), '#ffd23f');
+      for (const a of [-1, 1]) for (const b of [-1, 1]) M.add(stab(0.04, 0.85, 8), E.t(a * 0.7, 0.9, b * 0.42), '#ffffff'); for (let i = 0; i < 8; i++) for (const e of [-1, 1]) { const f = i % 2 ? '#ffffff' : '#ffb52e', m = E.t((i - 3.5) * 0.225, 1.72, 0).ry(e > 0 ? 0 : PI); M.add(flaeche(1, 5, (u, v) => [(u - 0.5) * 0.227, 0.38 * (1 - v * v), v * 0.8]), m, f); M.add(dreh([[0, 0], [0.112, 0], [0.112, 0.04], [0, 0.04]], 12), m.t(0, 0, 0.78).rx(PI / 2), f); } box(E.t(0, 2.04, 0), 3); }
+    else { M.add(kasten(1.4, 0.4, 0.1, 0.02), E.rz(0.06), '#9a8b78'); M.add(kasten(1.3, 0.09, 0.3, 0.02), E.t(0.2, 0.05, 0.4).ry(0.5), '#8a7864'); M.add(kasten(0.1, 0.8, 0.1, 0.02), E.t(-0.6, 0, -0.2).rz(0.2), '#8d7a68'); } }
+
+  /* Hundert Enten */
+  if (has(13)) { const ente = (x, y, z, r, s) => { const m = at(x, y, z).ry(r).s(s); M.add(KL, m.t(0, 0.08, 0).s(0.17, 0.11, 0.125), '#ffd21f', { glanz: 0.6 }); M.add(KL, m.t(-0.15, 0.13, 0).s(0.07, 0.05, 0.06), '#ffd21f'); M.add(KL, m.t(0.09, 0.24, 0).s(0.092), '#ffd21f', { glanz: 0.6 }); M.add(KL, m.t(0.19, 0.225, 0).s(0.055, 0.02, 0.045), '#ff7a1f'); for (const e of [-1, 1]) M.add(KL, m.t(0.155, 0.265, e * 0.05).s(0.016), '#2f2430'); };
+    for (let k = 0; k < 4; k++) for (let i = 0; i < 9; i++) { const x = -2.45 + i * 0.56 + (R() - 0.5) * 0.3; if (k > 1 && x > 1.7 && has(5)) continue; ente(x, 0.88, -2.5 + k + (R() - 0.5) * 0.4, (R() - 0.5) * 0.9, 1.05); } ente(kx + 0.75, 0.92, kz - 0.3, 2.4, 1); ente(kx - 0.7, 0.92, kz + 0.45, 0.4, 1); ente(kx + 0.15, 0.92, kz + 0.6, -0.4, 1); ente(1.0, 1.02, 1.75, 0.5, 1.4); }
+  moewe(at(3.6, 4.6, 3.6).ry(0.6).rz(0.1), 1.0); moewe(at(-3.6, 2.2, 7.4).ry(0.3), 1.0); if (has(3)) moewe(at(1.2, 2.95, -6.2).ry(-0.5), 0.8);
+
+  /* Grosse Poolparty */
+  if (has(14)) { const E = [[-3.45, -3.45], [3.35, -3.45], [3.45, 1.5], [-3.45, 1.5]].map(([x, z]) => { M.add(stab(0.05, 2.2, 8), at(x, 1.0, z), '#ffffff'); M.add(KL, at(x, 3.22, z).s(0.09), '#ffc93f', { glanz: 0.8 }); return [x, 3.15, z]; }); for (let i = 0; i < 4; i++) kette(E[i], E[(i + 1) % 4], i % 2 ? 12 : 18, 0.4, birne);
+    kette([-4.5, 2.6, -6.4], [-1.4, 2.6, -6.4], 14, 0.2, (p, i) => M.add(platte([[-0.1, 0], [0, -0.24], [0.1, 0]], 0.02), at(...p), ['#ff5f5a', '#ffd23f', '#3fc0c6', '#ffffff'][i % 4]));
+    [[-1.35, 2.9, 3.6, 0], [-1.6, 3.2, 3.5, 1], [0.65, 2.9, 3.6, 2], [0.9, 3.2, 3.5, 3], [0.5, 3.3, 3.4, 1], [3.35, 3.3, -6.0, 0], [3.6, 3.6, -6.1, 1], [3.1, 3.65, -6.1, 2]].forEach(([x, y, z, i]) => M.add(K, at(x, y, z).s(0.25, 0.3, 0.25), ['#ff6b5e', '#ffd23f', '#3fc0c6', '#b58cff'][i], { glanz: 0.7 })); for (let i = 0; i < 60; i++) { const x = (R() - 0.5) * 10.5, z = -8 + R() * 12.6; if (abs(x) < 3.3 && z > -3.4 && z < 1.4) continue; M.add(kasten(0.09, 0.012, 0.06, 0.004), at(x, 1.03, z).ry(R() * 6), W(['#ff5f5a', '#ffd23f', '#3fc0c6', '#b58cff', '#ff8fb0'])); } }
+  return M;
+}
+
 /* ---------- Zeichnen ---------- */
 const LICHT = norm([-0.55, 0.92, 0.48]);
 const VS = `#version 300 es
@@ -1689,7 +1780,7 @@ function bild(cv, M, kam, zeit) {
   mal(prog(VS, FS), [netzM]); mal(prog(VS, WFS), [netzW, netzF]);
   return { dreiecke: M.i.length / 3 | 0, fehler: g.getError() };
 }
-return { cafe, hotel, garten, bild, KAMERA };
+return { cafe, hotel, garten, bad, bild, KAMERA };
 })();
 
 // 3D-Bilder statt der flachen Zeichnungen. Fehlt eines, bleibt die alte Zeichnung
@@ -1711,7 +1802,7 @@ C.sym3d = (k, alt) => U['i' + k] ? `<i>${pic('i' + k, '0 0 24 24', -1, -1, 26)}<
 /* Die Bucht wird nach dem Zeichnen einmal in ein 3D-Bild umgerechnet. Geht das nicht, bleibt die flache Bucht */
 let last = null, aus = false, nr = 0;
 // Orte, die es schon als echtes 3D-Modell gibt (Kapitel -> Bauplan). Ohne WebGL bleibt die gemalte Bucht
-const ORTE = { 0: 'cafe', 1: 'hotel', 2: 'garten' }; let alt = null, ohneGL = false;
+const ORTE = { 0: 'cafe', 1: 'hotel', 2: 'garten', 3: 'bad' }; let alt = null, ohneGL = false;
 function ort(el, svg, n, kap, done, key) {
   const zeig = q => { el.querySelectorAll('canvas').forEach(x => x.remove()); el.appendChild(q.cv); svg.classList.add('weg'); };
   svg.classList.add('weg'); if (alt && alt.kap === kap) zeig(alt); if (alt && alt.key === key) return;
@@ -2738,7 +2829,7 @@ window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, mov
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('privat-sw.js', { scope: 'privat-8fmbj55f.html', updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = 'bc25625b1a'; let busy = false;
+  const VER = 'bd2bab44b4'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {
