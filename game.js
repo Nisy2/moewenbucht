@@ -70,7 +70,10 @@ let ac = null;
 // iPhone: Ton geht erst beim Loslassen des Fingers an, und 'playback' spielt auch bei Stummschaltung.
 // Haengt der Ton (zum Beispiel nach einem Anruf), wird er bei der naechsten Beruehrung neu aufgebaut
 let wakeT = 0, out = null;
+let tonT = 0; // Ton nach 5 Sekunden Stille abschalten, die naechste Beruehrung oder der naechste Klang weckt ihn
+function tonAus() { clearTimeout(tonT); tonT = setTimeout(() => { if (ac && ac.state === 'running') ac.suspend().catch(() => {}); }, 5000); }
 function wake(on) {
+  tonAus();
   try { if (navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch (e) { /* aeltere iPhones */ }
   if (!ac || ac.state === 'running' || document.hidden) return;
   const x = ac; x.resume().catch(() => {}); clearTimeout(wakeT);
@@ -87,7 +90,7 @@ function audio() {
 for (const t of ['touchend', 'click', 'keydown']) document.addEventListener(t, audio, true);
 function snd(...notes) {
   if (quiet || !S.sound || !ac) return;
-  const x = ac, at = Date.now();
+  tonAus(); const x = ac, at = Date.now();
   if (x.state === 'running') play(notes); else x.resume().then(() => { if (x === ac && Date.now() - at < 500) play(notes); }).catch(() => {});
 }
 function play(notes) {
@@ -268,14 +271,16 @@ function changed() {
 /* ---------- Anzeige ---------- */
 let view = 'bay', sel = -1, cell = 50, cw = 50, idle = 0;
 const popped = new Set(), flyFrom = {}, els = {};
+// Akku schonen: die Leiste nur anfassen, wenn sich wirklich etwas aendert
+function setz(id, h) { const e = $(id); if (e.leiste !== h) { e.leiste = h; e.innerHTML = h; } }
 function drawTop() {
   tick();
   // Stern oben links: Level des Spiels, gefuellt nach Muenzen fuer den naechsten Bau
   const nt = TASKS[S.done], level = Math.min(S.done + 1, TASKS.length);
-  $('lv').innerHTML = `${I.st}${level}`; $('lv').setAttribute('aria-label', `Level ${level} von ${TASKS.length}`); $('lv').style.setProperty('--p', (nt ? Math.min(1, S.co / nt.cost) : 1) * 100 + '%');
+  const stand = level + '|' + S.co; if ($('lv').stand !== stand) { $('lv').stand = stand; setz('lv', `${I.st}${level}`); $('lv').setAttribute('aria-label', `Level ${level} von ${TASKS.length}`); $('lv').style.setProperty('--p', (nt ? Math.min(1, S.co / nt.cost) : 1) * 100 + '%'); }
   const left = Math.max(0, Math.ceil((REGEN - (Date.now() - S.ts)) / 1000));
-  $('en').innerHTML = `${I.en}${S.en}${S.en < MAXE ? `<small>${left >= 60 ? '1:00' : '0:' + String(left).padStart(2, '0')}</small>` : ''}`;
-  $('co').innerHTML = `${I.co}${S.co}`; $('ge').innerHTML = `${I.gem}${S.gem}`;
+  setz('en', `${I.en}${S.en}${S.en < MAXE ? `<small>${left >= 60 ? '1:00' : '0:' + String(left).padStart(2, '0')}</small>` : ''}`);
+  setz('co', `${I.co}${S.co}`); setz('ge', `${I.gem}${S.gem}`);
 }
 // Das Spiel hat feste Masse wie auf einem langen Handy (mindestens 412 x 850) und wird als Ganzes auf den Bildschirm skaliert
 let Z = 1, WW = 412, HH = 850;
@@ -867,10 +872,14 @@ function pair() {
   for (let i = 0; i < S.b.length; i++) { const q = S.b[i]; if (!q || q.x || q.g || q.l >= 8 || !spare(q)) continue; const k = q.c + q.l; if (seen[k] !== undefined) return [seen[k], i]; seen[k] = i; }
   return null;
 }
+// Ohne Beruehrung ruhen nach 5 Sekunden Wolken und Wellen, nach 20 Sekunden alles; die Energie-Uhr geht dann nur alle 10 Sekunden weiter
+let still = 0; const wach = () => { const lang = still >= 20; still = 0; document.documentElement.classList.remove('ruhe', 'windstill'); if (lang && !quiet) drawTop(); };
+for (const e of ['pointerdown', 'touchstart', 'keydown']) document.addEventListener(e, wach, true);
 setInterval(() => {
   if (quiet || document.hidden) return;
-  drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
-  if (view === 'board' && S.intro && !D && ++idle % 6 === 0) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
+  still++; if (still === 5) document.documentElement.classList.add('windstill'); if (still === 20) document.documentElement.classList.add('ruhe');
+  if (still < 20 || still % 10 === 0) drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
+  if (view === 'board' && S.intro && !D && ++idle % 6 === 0 && idle < 20) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
 }, 1000);
 addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); tutDraw(); coachDraw(); });
 addEventListener('contextmenu', e => e.preventDefault());

@@ -243,14 +243,16 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 #coach .tip{flex-wrap:wrap;gap:8px 12px}#coach .tip p{flex:1;min-width:0}#coach .tip b{flex:0 0 100%;padding:10px;border-radius:15px;font-size:18px;text-align:center;color:#fff;background:linear-gradient(#8fe06a,#3f9f3c);box-shadow:0 3px 0 #2a7030;text-shadow:0 2px 2px #2a7030}
 .neu{width:120px;height:120px;margin:0 auto;padding:10px;border-radius:26px;background:radial-gradient(#fff2a8,#ffc95c);animation:pop .45s}.neu svg{width:100%;height:100%}
 @media (prefers-reduced-motion:reduce){#start button,#tut u{animation:none}}
+/* Akku schonen: ruhende Bewegungen */
+.windstill :is(.cloud,.boat,.waves),.ruhe *,.ruhe *:before,.ruhe *:after{animation-play-state:paused!important}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
 </style>
-<style>.ruhe *,.ruhe *:before,.ruhe *:after{animation-play-state:paused!important}#scene svg.weg *{animation:none!important}</style>
 <style>
 /* 3D-Bucht, nur in der privaten Version */
 #scene canvas{position:absolute;inset:0;width:100%;height:100%;animation:tief .35s}@keyframes tief{0%{opacity:0}}
 #scene svg.weg,#scene svg.weg *{visibility:hidden}#scene:has(svg.weg){background:#35b9d3}#scene svg.nur{position:relative}#scene svg.nur *{visibility:hidden}#scene svg.nur :is(.cloud,.waves),#scene svg.nur :is(.cloud,.waves) *{visibility:visible}
+#scene svg.weg *{animation:none!important}
 </style>
 </head>
 <body>
@@ -2310,7 +2312,7 @@ let ac = null;
 // iPhone: Ton geht erst beim Loslassen des Fingers an, und 'playback' spielt auch bei Stummschaltung.
 // Haengt der Ton (zum Beispiel nach einem Anruf), wird er bei der naechsten Beruehrung neu aufgebaut
 let wakeT = 0, out = null;
-let tonT = 0;
+let tonT = 0; // Ton nach 5 Sekunden Stille abschalten, die naechste Beruehrung oder der naechste Klang weckt ihn
 function tonAus() { clearTimeout(tonT); tonT = setTimeout(() => { if (ac && ac.state === 'running') ac.suspend().catch(() => {}); }, 5000); }
 function wake(on) {
   tonAus();
@@ -2511,6 +2513,7 @@ function changed() {
 /* ---------- Anzeige ---------- */
 let view = 'bay', sel = -1, cell = 50, cw = 50, idle = 0;
 const popped = new Set(), flyFrom = {}, els = {};
+// Akku schonen: die Leiste nur anfassen, wenn sich wirklich etwas aendert
 function setz(id, h) { const e = $(id); if (e.leiste !== h) { e.leiste = h; e.innerHTML = h; } }
 function drawTop() {
   tick();
@@ -3112,12 +3115,13 @@ function pair() {
   for (let i = 0; i < S.b.length; i++) { const q = S.b[i]; if (!q || q.x || q.g || q.l >= 8 || !spare(q)) continue; const k = q.c + q.l; if (seen[k] !== undefined) return [seen[k], i]; seen[k] = i; }
   return null;
 }
-let still = 0; const wach = () => { still = 0; document.documentElement.classList.remove('ruhe'); };
+// Ohne Beruehrung ruhen nach 5 Sekunden Wolken und Wellen, nach 20 Sekunden alles; die Energie-Uhr geht dann nur alle 10 Sekunden weiter
+let still = 0; const wach = () => { const lang = still >= 20; still = 0; document.documentElement.classList.remove('ruhe', 'windstill'); if (lang && !quiet) drawTop(); };
 for (const e of ['pointerdown', 'touchstart', 'keydown']) document.addEventListener(e, wach, true);
 setInterval(() => {
   if (quiet || document.hidden) return;
-  if (++still === 20) document.documentElement.classList.add('ruhe');
-  drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
+  still++; if (still === 5) document.documentElement.classList.add('windstill'); if (still === 20) document.documentElement.classList.add('ruhe');
+  if (still < 20 || still % 10 === 0) drawTop(); if (S.intro && S.daily && S.daily.day !== today() && !lines && $('modal').hidden) daily();
   if (view === 'board' && S.intro && !D && ++idle % 6 === 0 && idle < 20) { const h = pair(); if (h) h.forEach(i => { const el = els[i]; if (el) { el.classList.remove('hint'); el.getBoundingClientRect(); el.classList.add('hint'); } }); }
 }, 1000);
 addEventListener('resize', () => { fit(); if (view === 'bay') drawBay(); else if (view === 'board') layout(); tutDraw(); coachDraw(); });
@@ -3220,7 +3224,7 @@ window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, mov
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('privat-sw.js', { scope: 'privat-8fmbj55f.html', updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = 'd0a6b4ad62'; let busy = false;
+  const VER = '99f6799676'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {

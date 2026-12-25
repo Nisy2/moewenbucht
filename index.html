@@ -244,6 +244,8 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 #coach .tip{flex-wrap:wrap;gap:8px 12px}#coach .tip p{flex:1;min-width:0}#coach .tip b{flex:0 0 100%;padding:10px;border-radius:15px;font-size:18px;text-align:center;color:#fff;background:linear-gradient(#8fe06a,#3f9f3c);box-shadow:0 3px 0 #2a7030;text-shadow:0 2px 2px #2a7030}
 .neu{width:120px;height:120px;margin:0 auto;padding:10px;border-radius:26px;background:radial-gradient(#fff2a8,#ffc95c);animation:pop .45s}.neu svg{width:100%;height:100%}
 @media (prefers-reduced-motion:reduce){#start button,#tut u{animation:none}}
+/* Akku schonen: ruhende Bewegungen */
+.windstill :is(.cloud,.boat,.waves),.ruhe *,.ruhe *:before,.ruhe *:after{animation-play-state:paused!important}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
 </style>
@@ -265,16 +267,16 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 <div id="coach" role="dialog" aria-live="polite" hidden></div>
 <div id="fx" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
-<script src="content.js?v=5aed62a8ed"></script>
-<script src="content2.js?v=5aed62a8ed"></script>
-<script src="content3.js?v=5aed62a8ed"></script>
-<script src="content4.js?v=5aed62a8ed"></script>
-<script src="game.js?v=5aed62a8ed"></script>
+<script src="content.js?v=130d516eaf"></script>
+<script src="content2.js?v=130d516eaf"></script>
+<script src="content3.js?v=130d516eaf"></script>
+<script src="content4.js?v=130d516eaf"></script>
+<script src="game.js?v=130d516eaf"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = '5aed62a8ed'; let busy = false;
+  const VER = '130d516eaf'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {
