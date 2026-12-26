@@ -400,6 +400,7 @@ function drawBay(freshIdx) {
   const el = $('scene'), w = el.clientWidth || 375, h = el.clientHeight || 700, card = $('task').offsetHeight + 12;
   const k = Math.max(400 / w, 610 / Math.max(120, h - card)), vw = w * k, vh = h * k;
   el.innerHTML = scene(S.done, freshIdx === undefined ? -1 : freshIdx, [200 - vw / 2, 610 + card * k - vh, vw, vh].map(n => n.toFixed(1)).join(' '), shownCh);
+  if (window.CONTENT.bucht3d) window.CONTENT.bucht3d(el, freshIdx === undefined ? -1 : freshIdx, [S.done, shownCh, w, h, card].join());
 }
 function drawAll() {
   drawTop(); if (view === 'bay') drawSide();

@@ -247,9 +247,7 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 .windstill :is(.cloud,.boat,.waves),.ruhe *,.ruhe *:before,.ruhe *:after{animation-play-state:paused!important}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
-</style>
-<style>
-/* 3D-Bucht, nur in der privaten Version */
+/* 3D-Bucht */
 #scene canvas{position:absolute;inset:0;width:100%;height:100%;animation:tief .35s}@keyframes tief{0%{opacity:0}}
 #scene svg.weg,#scene svg.weg *{visibility:hidden}#scene:has(svg.weg){background:#35b9d3}#scene svg.nur{position:relative}#scene svg.nur *{visibility:hidden}#scene svg.nur :is(.cloud,.waves),#scene svg.nur :is(.cloud,.waves) *{visibility:visible}
 #scene svg.weg *{animation:none!important}
@@ -1204,7 +1202,6 @@ C.EVENTS.push(
 
 </script>
 <script>
-window.BILD3D = {};
 // Echte 3D-Orte fuer die Moewenbucht (WebGL 2, ohne fremde Bausteine). ORT3D.cafe(done) baut das Modell, ORT3D.bild(canvas, modell) zeichnet es
 window.ORT3D = (function () {
 'use strict';
@@ -2169,10 +2166,12 @@ function bild(cv, M, kam, zeit) {
 return { cafe, hotel, garten, bad, laden, hof, luna, winter, zoo, burg, pirat, sterne, bild, KAMERA };
 })();
 
+</script>
+<script>
 // 3D-Bilder statt der flachen Zeichnungen. Fehlt eines, bleibt die alte Zeichnung
 (function () {
 'use strict';
-const C = window.CONTENT, B = window.BILD3D, U = {}, vor = [];
+const C = window.CONTENT, B = window.BILD3D || {}, U = {}, vor = [];
 for (const k in B) {
   U[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(B[k]), c => c.charCodeAt(0))], { type: 'image/webp' }));
   const i = new Image(); i.src = U[k]; vor.push(i);
@@ -2260,7 +2259,6 @@ const I = {
   gem: '<i><svg viewBox="0 0 24 24"><path d="M6 4h12l4 6-10 11L2 10z" fill="#b48cff" stroke="#4b3350" stroke-width="1.8" stroke-linejoin="round"/><path d="M2 10h20M9 10l3 10 3-10" fill="none" stroke="#4b3350" stroke-width="1.4"/></svg></i>'
 };
 
-for (const k in I) I[k] = window.CONTENT.sym3d(k, I[k]);
 /* ---------- Spielstand ---------- */
 let S = null, quiet = false;
 function fresh() {
@@ -2642,7 +2640,7 @@ function drawBay(freshIdx) {
   const el = $('scene'), w = el.clientWidth || 375, h = el.clientHeight || 700, card = $('task').offsetHeight + 12;
   const k = Math.max(400 / w, 610 / Math.max(120, h - card)), vw = w * k, vh = h * k;
   el.innerHTML = scene(S.done, freshIdx === undefined ? -1 : freshIdx, [200 - vw / 2, 610 + card * k - vh, vw, vh].map(n => n.toFixed(1)).join(' '), shownCh);
-  window.CONTENT.bucht3d(el, freshIdx === undefined ? -1 : freshIdx, [S.done, shownCh, w, h, card].join());
+  if (window.CONTENT.bucht3d) window.CONTENT.bucht3d(el, freshIdx === undefined ? -1 : freshIdx, [S.done, shownCh, w, h, card].join());
 }
 function drawAll() {
   drawTop(); if (view === 'bay') drawSide();
@@ -2761,7 +2759,7 @@ function drawSide() {
   d.innerHTML = on ? Array.from({ length: 16 }, (_, i) => `<div style="left:${(i * 37 + 4) % 97}%;width:${16 + i * 7 % 14}px;height:${16 + i * 7 % 14}px;animation-duration:${9 + i * 5 % 7}s;animation-delay:-${i * 1.7}s">${item(month()[2], month()[3])}</div>`).join('') : '';
 }
 /* ---------- Monatliche Kartensammlung: 4 Alben mit je 9 Karten ---------- */
-const CARDI = window.CONTENT.sym3d('karte', '<i><svg viewBox="0 0 24 24" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2.500" fill="#5cb8e0" transform="rotate(-12 8 12)"/><rect x="9" y="4" width="12" height="16" rx="2.500" fill="#fff6e2" transform="rotate(8 15 12)"/><path d="M15.600 8l1.300 2.700 2.900.3-2.200 2 .7 2.900-2.700-1.400-2.500 1.500.5-2.900-2.200-1.900 2.900-.5z" fill="#ffc23d" stroke-width="1.200"/></svg></i>');
+const CARDI = '<i><svg viewBox="0 0 24 24" stroke="#4b3350" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2.500" fill="#5cb8e0" transform="rotate(-12 8 12)"/><rect x="9" y="4" width="12" height="16" rx="2.500" fill="#fff6e2" transform="rotate(8 15 12)"/><path d="M15.600 8l1.300 2.700 2.900.3-2.200 2 .7 2.900-2.700-1.400-2.500 1.500.5-2.900-2.200-1.900 2.900-.5z" fill="#ffc23d" stroke-width="1.200"/></svg></i>';
 const SETN = { kaffee: 'Im Café', backen: 'Backstube', garten: 'Blumen', meer: 'Am Strand', eis: 'Eisdiele', kunst: 'Malstunde', pool: 'Badetag', laden: 'Markttag', hof: 'Bauernhof', winter: 'Winterzeit', pirat: 'Piraten' };
 const FOLK = [['jule', 'fiete', 'mira', 'holm', 'thea', 'gast1', 'gast2', 'nele', 'ben'], ['lina', 'hinnerk', 'frieda', 'tom', 'kuno', 'rosa', 'stella', 'jule', 'fiete']];
 const CGIFT = [{ en: 30, gem: 5 }, { en: 50 }, { joker: 2, gem: 5 }, { joker: 2, gem: 15 }], CBIG = { en: 80, gem: 50, joker: 3 }, SWAPN = 5;
@@ -3224,7 +3222,7 @@ window.__bay = { get S() { return S; }, set S(v) { S = v; }, fresh, produce, mov
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('privat-sw.js', { scope: 'privat-8fmbj55f.html', updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = '99f6799676'; let busy = false;
+  const VER = 'e0a30ca32f'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {

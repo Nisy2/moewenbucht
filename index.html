@@ -248,6 +248,10 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 .windstill :is(.cloud,.boat,.waves),.ruhe *,.ruhe *:before,.ruhe *:after{animation-play-state:paused!important}
 /* Hinweis fuer Safari */
 #heim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:#12384499}#heim>div{max-width:370px;padding:22px 20px;border-radius:26px;background:linear-gradient(#fffaf0,#ffecce);border:3px solid #d99a5b;box-shadow:0 5px 0 #8a4a35;text-align:center}#heim img{width:84px;height:84px;border-radius:20px}#heim h2{margin:10px 0 6px;font-size:22px;line-height:1.2}#heim ol{margin:0 0 16px;padding-left:24px;text-align:left;font-size:17px;line-height:1.4}#heim li{margin:8px 0}#heim button{width:100%;min-height:48px;border-radius:16px;font-weight:700;font-size:17px;background:linear-gradient(#ffe07a,#ffb52e);box-shadow:0 3px 0 #a8740c}#heim p{margin:10px 0 0;font-size:14px;color:#80505a}
+/* 3D-Bucht */
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;animation:tief .35s}@keyframes tief{0%{opacity:0}}
+#scene svg.weg,#scene svg.weg *{visibility:hidden}#scene:has(svg.weg){background:#35b9d3}#scene svg.nur{position:relative}#scene svg.nur *{visibility:hidden}#scene svg.nur :is(.cloud,.waves),#scene svg.nur :is(.cloud,.waves) *{visibility:visible}
+#scene svg.weg *{animation:none!important}
 </style>
 </head>
 <body>
@@ -267,16 +271,18 @@ body{position:absolute;left:0;top:0;transform-origin:0 0}#app{max-width:var(--ap
 <div id="coach" role="dialog" aria-live="polite" hidden></div>
 <div id="fx" aria-hidden="true"></div>
 <div id="toast" role="status"></div>
-<script src="content.js?v=130d516eaf"></script>
-<script src="content2.js?v=130d516eaf"></script>
-<script src="content3.js?v=130d516eaf"></script>
-<script src="content4.js?v=130d516eaf"></script>
-<script src="game.js?v=130d516eaf"></script>
+<script src="content.js?v=27cfe66551"></script>
+<script src="content2.js?v=27cfe66551"></script>
+<script src="content3.js?v=27cfe66551"></script>
+<script src="content4.js?v=27cfe66551"></script>
+<script src="ort3d.js?v=27cfe66551"></script>
+<script src="drei-d.js?v=27cfe66551"></script>
+<script src="game.js?v=27cfe66551"></script>
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // Bei jedem Oeffnen (auch aus dem Hintergrund) nach einer neuen Version schauen. Je neuer Version nur ein Versuch, damit nichts im Kreis laedt
 (() => {
-  const VER = '130d516eaf'; let busy = false;
+  const VER = '27cfe66551'; let busy = false;
   async function look() {
     if (busy || document.hidden) return; busy = true;
     try {
